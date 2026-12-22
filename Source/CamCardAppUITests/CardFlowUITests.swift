@@ -11,6 +11,7 @@ final class CardFlowUITests: XCTestCase {
 
     func testSampleCardFlowThenListRemainsInteractive() throws {
         let app = XCUIApplication()
+        app.launchArguments = ["-uiTestResetData"]
         app.launch()
 
         // 1) 扫描入口：全新安装走空态按钮；已有数据则走悬浮按钮（兼容重复运行）。

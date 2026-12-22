@@ -1,3 +1,5 @@
+> 期末回归与模拟器测试请在项目根目录执行 `bash Scripts/verify_mac.sh`。以下为单独评测说明。
+
 # 30 张名片数据集评测
 
 本目录提供「30 张测试名片 → 真实 Vision OCR → 字段抽取 → 准确率报告」的完整可复现流程。
@@ -9,10 +11,10 @@ ground_truth.json                     30 条 Ground Truth（raw_text + 8 字段 
 Fixtures/Images/TC01.png … TC30.png   30 张测试名片照片（含桌面背景/旋转/噪声/竖排版式）
 Fixtures/Images/layout.json           生成参数（角度、行数），便于复现
 Fixtures/OCR/TC01.json … TC30.json    OCR 夹具（text / confidence / bbox，mock 识别器可直接读取）
-Fixtures/Results/ocr_results.json     端到端采证（图片 → OCR → 字段 + 原文 + 耗时）
-Fixtures/Results/parser_results.json  抽取基线（Ground Truth 原文 → 字段）
-Fixtures/Results/metrics.json         完整指标 + 错误明细（JSON）
-Reports/AccuracyReport.md                准确率报告（Markdown）
+Reports/RevisionResults/ocr_results.json     端到端采证（图片 → OCR → 字段 + 原文 + 耗时）
+Reports/RevisionResults/parser_results.json  抽取基线（Ground Truth 原文 → 字段）
+Reports/RevisionResults/metrics.json         完整指标 + 错误明细（JSON）
+Reports/RevisionResults/AccuracyReport.md                准确率报告（Markdown）
 Reports/dataset_contact_sheet.png        30 张图片总览图
 ```
 
@@ -30,7 +32,7 @@ Reports/dataset_contact_sheet.png        30 张图片总览图
 ## 复现命令
 
 ```bash
-# 1) 图片 + OCR 夹具（需要 Pillow；本机使用带 Pillow 的 Python 解释器）
+# 1) 可选，重画图片和夹具会改变输入。期末对照请跳过这一步
 python3 Scripts/generate_fixtures.py
 
 # 2) 图片 → Vision OCR → 字段抽取（需要 Xcode；macOS Vision 需完整磁盘访问）
@@ -40,7 +42,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
 # 3) 计算指标并生成报告
 python3 Scripts/evaluate.py
 
-# 一键执行（3 步串联）
+# 推荐直接执行此命令，复用已有的 30 张图片，只做采证和评测
 bash Scripts/run_evaluation.sh
 ```
 
@@ -62,5 +64,5 @@ bash Scripts/run_evaluation.sh
 - 图片为合成渲染，光照/运动模糊/复杂背景与真实拍摄仍有差距；
 - 竖排中文（TC07）是 Vision OCR 的已知弱项，自动化识别率偏低，
   产品侧以「手动调整边角 + 人工校对」兜底；
-- `fax` 字段当前解析结果模型未暴露，未纳入 8 字段指标（T10 已单独验证传真不串号）；
+- `fax` 单列不匹配样例，不纳入 8 字段平均。T10 检查传真值及不串号；
 - 未与闭源参考 App（CamCard）做逐样例自动对比。

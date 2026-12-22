@@ -21,6 +21,8 @@ struct CardDetailView: View {
     @Environment(\.openURL) private var openURL
     @State private var viewModel: CardDetailViewModel
 
+    private let onDelete: (UUID) -> Void
+    @State private var pendingDeletion: UUID?
     @State private var isShowingEditor = false
     @State private var isShowingImagePreview = false
     @State private var isShowingDeleteConfirmation = false
@@ -33,8 +35,10 @@ struct CardDetailView: View {
     init(
         card: BusinessCard,
         store: CardStore,
-        exporter: ContactExporter
+        exporter: ContactExporter,
+        onDelete: @escaping (UUID) -> Void
     ) {
+        self.onDelete = onDelete
         self.store = store
         self.exporter = exporter
         _viewModel = State(
@@ -51,6 +55,21 @@ struct CardDetailView: View {
     // MARK: - Body
 
     var body: some View {
+        ZStack {
+            if pendingDeletion == nil {
+                detailContent
+            } else {
+                Color.clear
+            }
+        }
+        .onDisappear {
+            // 先移除详情子树，避免转场时访问已删除的 SwiftData 实体。
+            guard let id = pendingDeletion else { return }
+            onDelete(id)
+        }
+    }
+
+    private var detailContent: some View {
         @Bindable var viewModel = viewModel
 
         ScrollView {
@@ -61,6 +80,9 @@ struct CardDetailView: View {
                 contactSection
                 notesSection
                 metadataSection
+                if let evidence = card.scanEvidence {
+                    recognitionHistory(evidence)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
@@ -153,9 +175,8 @@ struct CardDetailView: View {
             titleVisibility: .visible
         ) {
             Button("删除", role: .destructive) {
-                if viewModel.deleteCard() {
-                    dismiss()
-                }
+                pendingDeletion = card.id
+                dismiss()
             }
             Button("取消", role: .cancel) {}
         } message: {
@@ -181,6 +202,43 @@ struct CardDetailView: View {
             Text(viewModel.errorMessage ?? "")
         }
         .toast(viewModel.toastMessage)
+    }
+
+    private func recognitionHistory(_ evidence: ScanEvidence) -> some View {
+        DisclosureGroup("识别原文与校对记录") {
+            VStack(alignment: .leading, spacing: 12) {
+                if evidence.cropChanged {
+                    Text("最后一次调整裁剪后未成功重新识别，以下记录来自调整前。")
+                        .foregroundStyle(.orange)
+                }
+                if evidence.initial != evidence.latest {
+                    recognitionBlock("首次识别", snapshot: evidence.initial)
+                }
+                recognitionBlock("最近识别", snapshot: evidence.latest)
+            }
+            .font(.footnote)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 10)
+            .textSelection(.enabled)
+        }
+        .padding()
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func recognitionBlock(_ title: String, snapshot: RecognitionSnapshot) -> some View {
+        let original = CardFormValues(parsed: snapshot.fields)
+        let saved = CardFormValues(card: card)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("\(title) · 置信度 \(Int((snapshot.confidence * 100).rounded()))%").bold()
+            Text(snapshot.rawText.isEmpty ? "没有可用的识别原文" : snapshot.rawText)
+            Text("识别值 → 当前值").font(.caption).foregroundStyle(.secondary)
+            ForEach(CardFormField.allCases) { field in
+                let before = original.trimmedValue(for: field) ?? "空"
+                let after = saved.trimmedValue(for: field) ?? "空"
+                Text("\(field.title)　\(before) → \(after)")
+                    .foregroundStyle(before == after ? Color.secondary : Color.primary)
+            }
+        }
     }
 
     // MARK: - 图片
@@ -211,7 +269,7 @@ struct CardDetailView: View {
 
                     HStack(spacing: 6) {
                         Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        Text("查看大图")
+                        Text(isShowingOriginalImage ? "查看原图" : "放大校正图")
                     }
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white)
@@ -435,8 +493,8 @@ struct CardDetailView: View {
                     )
                 }
 
-                if let email = card.email, !email.isEmpty {
-                    if !phoneRows.isEmpty { rowDivider }
+                ForEach(Array(ContactValues.emails(card.email).enumerated()), id: \.offset) { index, email in
+                    if index > 0 || !phoneRows.isEmpty { rowDivider }
                     DetailActionRow(
                         systemImage: "envelope",
                         title: "邮箱",
@@ -509,24 +567,16 @@ struct CardDetailView: View {
 
     private var phoneRows: [PhoneRow] {
         var rows: [PhoneRow] = []
-        for number in splitValues(card.mobile) {
+        for number in ContactValues.phones(card.mobile) {
             rows.append(PhoneRow(icon: "iphone", title: "手机", value: number))
         }
-        for number in splitValues(card.phone) {
+        for number in ContactValues.phones(card.phone) {
             rows.append(PhoneRow(icon: "phone", title: "电话", value: number))
         }
-        for number in splitValues(card.fax) {
+        for number in ContactValues.phones(card.fax) {
             rows.append(PhoneRow(icon: "printer", title: "传真", value: number))
         }
         return rows
-    }
-
-    private func splitValues(_ raw: String?) -> [String] {
-        guard let raw else { return [] }
-        return raw
-            .components(separatedBy: " / ")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
     }
 
     // MARK: - 备注

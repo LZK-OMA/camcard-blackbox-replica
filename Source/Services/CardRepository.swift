@@ -225,23 +225,57 @@ final class CardRepository {
     ///
     /// - Parameter removingImages: 5 秒撤销删除场景传 false，撤销窗口结束再清理文件。
     func delete(id: UUID, removingImages: Bool = true) throws {
-        if let card = try fetch(id: id) {
+        let allCards = try fetchAllCards()
+        let manager = removingImages ? imageFileManager : nil
+        let others = allCards.filter { $0.id != id }
+        let canRemove = !Self.referencedDirectories(others).contains(id)
+        if canRemove { try manager?.markForCleanup(id) }
+        if let card = allCards.first(where: { $0.id == id }) {
             context.delete(card)
             do {
                 try context.save()
             } catch {
                 context.rollback()
+                try? manager?.unmarkCleanup(id)
                 throw CardRepositoryError.persistenceFailed(error)
             }
         }
-
-        guard removingImages, let imageFileManager else { return }
+        guard let manager, canRemove else { return }
         do {
-            try imageFileManager.deleteImages(for: id)
+            try manager.deleteImages(for: id)
+            try manager.unmarkCleanup(id)
         } catch {
-            // 数据库删除已提交，这里只报告图片清理失败，避免误导为「删除失败」。
             throw CardRepositoryError.imageCleanupFailed(error)
         }
+    }
+
+    private static func referencedDirectories(_ cards: [BusinessCard]) -> Set<UUID> {
+        var live = Set(cards.map(\.id))
+        for card in cards {
+            let paths: [String?] = [card.originalImageFilename, card.processedImageFilename]
+            for path in paths.compactMap({ $0 }) {
+                for folder in path.split(separator: "/").dropLast() {
+                    if let id = UUID(uuidString: String(folder)) { live.insert(id) }
+                }
+            }
+        }
+        return live
+    }
+
+    /// 从数据库重新确认。不根据列表搜索结果或空的缓存推断图片已过期。
+    func retryImageCleanup() throws {
+        guard let manager = imageFileManager else { return }
+        let pending = try manager.pendingCleanupIDs()
+        guard !pending.isEmpty else { return }
+        let live = Self.referencedDirectories(try fetchAllCards())
+        var failure: Error?
+        for id in pending {
+            do {
+                if !live.contains(id) { try manager.deleteImages(for: id) }
+                try manager.unmarkCleanup(id)
+            } catch { failure = error }
+        }
+        if let failure { throw CardRepositoryError.imageCleanupFailed(failure) }
     }
 
     /// 便捷重载：删除传入的名片。
@@ -314,14 +348,13 @@ final class CardRepository {
         let cards = try fetchAllCards()
 
         let digits = BusinessCard.digitsOnly(folded)
-        let phoneCharacters = "0123456789+-() "
+        let phoneCharacters = "0123456789+-(). "
         let looksLikePhone = digits.count >= 7
             && folded.allSatisfy { phoneCharacters.contains($0) }
 
         if looksLikePhone {
             return cards.contains { card in
-                guard let mobile = card.mobile else { return false }
-                return BusinessCard.digitsOnly(mobile) == digits
+                ContactValues.phones(card.mobile).contains { BusinessCard.digitsOnly($0) == digits }
             }
         }
 
@@ -492,9 +525,9 @@ final class CardRepository {
         case .jobTitle:
             return [card.jobTitle].compactMap { $0 }
         case .phone:
-            return [card.mobile, card.phone, card.fax].compactMap { $0 }
+            return [card.mobile, card.phone, card.fax].flatMap(ContactValues.phones)
         case .email:
-            return [card.email].compactMap { $0 }
+            return ContactValues.emails(card.email)
         }
     }
 
@@ -521,7 +554,9 @@ final class CardRepository {
 
         // searchIndex 兜底：覆盖拼音与 searchIndex 中的其他字段。
         // 命中分数固定为 1，确保直接字段匹配始终排在前面。
-        if best == 0, includeSearchIndex, card.searchIndex.contains(token) {
+        // 旧版索引可能包含两个号码拼接后的数字，数字只查真实字段。
+        if best == 0, includeSearchIndex, !token.allSatisfy({ $0.isNumber }),
+           card.searchIndex.contains(token) {
             best = 1
         }
 

@@ -8,12 +8,12 @@ evaluate.py — 30 张名片的字段级准确率评测与报告生成。
 
 输入（默认）：
   ground_truth.json
-  Fixtures/Results/parser_results.json   （由 EvaluationEvidenceTests 生成）
-  Fixtures/Results/ocr_results.json      （由 EvaluationEvidenceTests 生成）
+  Reports/RevisionResults/parser_results.json   （由 EvaluationEvidenceTests 生成）
+  Reports/RevisionResults/ocr_results.json      （由 EvaluationEvidenceTests 生成）
 
 输出（默认）：
-  Reports/AccuracyReport.md
-  Fixtures/Results/metrics.json
+  Reports/RevisionResults/AccuracyReport.md
+  Reports/RevisionResults/metrics.json
 
 用法：
   python3 Scripts/evaluate.py
@@ -54,7 +54,7 @@ FIELD_LABELS = {
     "website": "网址",
     "address": "地址",
 }
-MULTI_FIELDS = {"mobile", "phone"}
+MULTI_FIELDS = {"mobile", "phone", "fax", "email"}
 
 # spec §4.2 字段级门槛
 GATE_FIELDS = ["name", "company", "mobile", "email"]
@@ -98,7 +98,10 @@ def normalize_set(field: str, value) -> set[str]:
     text = str(value).strip()
     if not text:
         return set()
-    parts = _PHONE_SEPARATOR.split(text) if field in MULTI_FIELDS else [text]
+    if field == "email":
+        parts = re.split(r"[,，;；\n]|\s+/\s+", text)
+    else:
+        parts = _PHONE_SEPARATOR.split(text) if field in MULTI_FIELDS else [text]
     result = set()
     for part in parts:
         normalized = normalize_single(field, part)
@@ -448,6 +451,7 @@ def build_report(
     baseline_errors: list[dict],
     e2e_errors: list[dict],
     generated_at: str,
+    fax_errors: dict,
 ) -> str:
     dataset = dataset_summary(gt_map)
     categories = " / ".join(
@@ -476,7 +480,9 @@ def build_report(
         "- 邮箱：转小写；\n"
         "- 网址：转小写，去除 `http(s)://` 与结尾 `/`；\n"
         "- 手机 / 电话：只保留数字，支持 ` / ` 多值按集合比较；\n"
-        "- `fax` 字段当前解析结果模型未暴露，未纳入 8 字段指标（T10 已单独验证传真不串入手机/座机）。\n"
+        "- 传真为扩展字段，单独报告，不计入八字段宏平均。多邮箱按集合比较。\n"
+        f"- 传真不匹配样例（抽取层）：{', '.join(fax_errors['baseline']) or '无'}\n"
+        f"- 传真不匹配样例（端到端）：{', '.join(fax_errors['endToEnd']) or '无'}\n"
     )
 
     sections.append("## 3. 抽取层准确率（Ground Truth 文本 → 字段，验收口径）\n")
@@ -513,29 +519,17 @@ def build_report(
     sections.append("\n## 7. 错误原因分析\n")
     sections.append(format_reason_summary(e2e_errors))
     sections.append(
-        "\n### 典型问题说明\n\n"
-        "- **竖排版式（TC07）**：Vision 对逐字竖排的中文名片识别率明显下降，"
-        "属于已知的版式难点；产品侧已提供「手动调整边角」与人工校对兜底。\n"
-        "- **OCR 形近字/漏字**（如邮箱 `luo.jianguo` → `iuojianguo`、`huaijin` → `huajjin`，"
-        "地址 `0JY` → `OJY`，网址 `wujie` → `wujle`）：属于识别层误差，"
-        "抽取规则本身无法修复，需要更高质量图像或 OCR 语言包；"
-        "已在人工校对页支持直接修改。\n"
-        "- **生成侧的装饰图形/前缀噪声**（早期版本会被识别成 `1` / `I`）："
-        "本轮已通过移除装饰图形修正；真实拍摄中仍可能由桌面纹理引入。\n"
-        "- **多电话与多值字段**：TC04/TC08/TC18/TC22 的 Mobile/Office/Fax 通过标签与号段规则正确分离，"
-        "传真未串入手机/座机。\n"
-        "- **空值字段**：无邮箱/无网站等样例均返回 `null`，未发生虚构。\n"
+        "\n归因根据原文和预测值自动推断，需对照图片复核。重点查看 TC07 竖排、"
+        "TC14 和 TC20 邮箱，以及多号码和缺失字段场景。\n"
     )
 
     sections.append("## 8. 复现命令\n")
     sections.append(
         "```bash\n"
-        "# 1) 生成 30 张测试名片图片 + OCR 夹具（需要 Pillow）\n"
-        "python3 Scripts/generate_fixtures.py\n\n"
-        "# 2) 图片 → Vision OCR → 字段抽取，写出采证 JSON\n"
+        "# 使用项目中原有的 30 张 PNG 采证，保留第一次作业基线\n"
         "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \\\n"
         "  swift test --disable-sandbox --filter EvaluationEvidenceTests\n\n"
-        "# 3) 计算准确率并生成本报告\n"
+        "# 计算准确率并生成本报告\n"
         "python3 Scripts/evaluate.py\n"
         "```\n"
     )
@@ -545,9 +539,7 @@ def build_report(
         f"- 抽取层：{('达到' if baseline_gate['passed'] else '未达到')} spec §4.2 门槛"
         f"（字段准确率 ≥95%、宏平均 F1 ≥90%、空值正确率 100%）。\n"
         f"- 端到端：{('达到' if e2e_gate['passed'] else '未完全达到')}同一门槛；"
-        "仅「邮箱」字段为 90.0%（门槛 95%），其余门槛项均通过；"
-        "未通过项均来自 OCR 层误差（竖排 TC07 + 形近字替换，详见第 6/7 节），"
-        "抽取层指标不受影响。\n"
+        f"本轮共有 {len(e2e_errors)} 个字段差异，逐项门槛见第 4 节。\n"
         "- 数据集为**合成图片**（由 Ground Truth 渲染，预览见 `Reports/dataset_contact_sheet.png`），"
         "与真实拍摄在光照、运动模糊、复杂背景上仍有差距；本报告用于回归评测与错误归因，不代表真实场景终值。\n"
         "- 未与参考 App（CamCard）做逐样例对比：参考 App 为闭源商业软件，"
@@ -566,17 +558,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="30 张名片字段级评测")
     parser.add_argument("--ground-truth", default=str(ROOT / "ground_truth.json"))
     parser.add_argument(
-        "--ocr-results", default=str(ROOT / "Fixtures/Results/ocr_results.json")
+        "--ocr-results", default=str(ROOT / "Reports/RevisionResults/ocr_results.json")
     )
     parser.add_argument(
         "--baseline-results",
-        default=str(ROOT / "Fixtures/Results/parser_results.json"),
+        default=str(ROOT / "Reports/RevisionResults/parser_results.json"),
     )
     parser.add_argument(
-        "--out-report", default=str(ROOT / "Reports/AccuracyReport.md")
+        "--out-report", default=str(ROOT / "Reports/RevisionResults/AccuracyReport.md")
     )
     parser.add_argument(
-        "--out-metrics", default=str(ROOT / "Fixtures/Results/metrics.json")
+        "--out-metrics", default=str(ROOT / "Reports/RevisionResults/metrics.json")
     )
     parser.add_argument("--strict", action="store_true", help="基线未达门槛时返回非 0")
     args = parser.parse_args()
@@ -602,6 +594,17 @@ def main() -> int:
     )
 
     generated_at = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    def mismatches(predictions):
+        return [
+            key for key, item in gt_map.items()
+            if normalize_set("fax", item["ground_truth"].get("fax"))
+            != normalize_set("fax", predictions[key].get("fax"))
+        ]
+
+    fax_errors = {
+        "baseline": mismatches(parser_map),
+        "endToEnd": mismatches({key: row["fields"] for key, row in ocr_map.items()}),
+    }
     report = build_report(
         gt_map,
         baseline_metrics,
@@ -612,6 +615,7 @@ def main() -> int:
         baseline_errors,
         e2e_errors,
         generated_at,
+        fax_errors,
     )
 
     report_path = Path(args.out_report)
@@ -628,6 +632,7 @@ def main() -> int:
         "ocrQuality": quality,
         "baselineErrors": baseline_errors,
         "endToEndErrors": e2e_errors,
+        "faxMismatches": fax_errors,
     }
     metrics_path = Path(args.out_metrics)
     metrics_path.parent.mkdir(parents=True, exist_ok=True)

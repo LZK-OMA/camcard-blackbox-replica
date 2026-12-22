@@ -100,19 +100,6 @@ final class CardDetailViewModel {
         }
     }
 
-    // MARK: - 删除
-
-    @discardableResult
-    func deleteCard() -> Bool {
-        do {
-            try store.delete(card)
-            return true
-        } catch {
-            errorMessage = error.localizedDescription
-            return false
-        }
-    }
-
     // MARK: - 导出
 
     @discardableResult

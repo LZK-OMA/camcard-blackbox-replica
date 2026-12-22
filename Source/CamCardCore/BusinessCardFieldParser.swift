@@ -10,9 +10,7 @@
 //  3. 邮箱与网址完全基于原文；绝不从邮箱域名「推导」网址。
 //  4. 同时支持中英双语、竖排空格、单行 `·` / `|` 分隔、多行地址等常见 OCR 版式。
 //
-//  注意：ParsedCardResult 按需求只暴露 8 个业务字段。Fax 仍在内部被识别并隔离，
-//  但不会写入 mobile / phone。若上层模型需要保存传真，可复用相同的内部归类结果。
-//
+//  传真单独提取，多号码与多邮箱保持原文顺序。
 
 import Foundation
 
@@ -24,6 +22,7 @@ public struct ParsedCardResult: Sendable {
     public var jobTitle: String?
     public var mobile: String?
     public var phone: String?
+    public var fax: String?
     public var email: String?
     public var website: String?
     public var address: String?
@@ -35,6 +34,7 @@ public struct ParsedCardResult: Sendable {
         jobTitle: String? = nil,
         mobile: String? = nil,
         phone: String? = nil,
+        fax: String? = nil,
         email: String? = nil,
         website: String? = nil,
         address: String? = nil,
@@ -45,6 +45,7 @@ public struct ParsedCardResult: Sendable {
         self.jobTitle = jobTitle
         self.mobile = mobile
         self.phone = phone
+        self.fax = fax
         self.email = email
         self.website = website
         self.address = address
@@ -84,6 +85,7 @@ public enum BusinessCardFieldParser {
             jobTitle: titleInfo.value,
             mobile: contacts.mobile,
             phone: contacts.phone,
+            fax: contacts.fax,
             email: contacts.email,
             website: contacts.website,
             address: address.value,
@@ -104,7 +106,7 @@ public enum BusinessCardFieldParser {
         var website: String?
         var mobile: String?
         var phone: String?
-        var faxCount: Int
+        var fax: String?
         var contactLineIndexes: Set<Int>
         var maskedTexts: [String]
     }
@@ -168,10 +170,39 @@ public enum BusinessCardFieldParser {
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
 
+        // 仅连接有国码、括号区号和独立本地号的相邻片段。
+        // 不连接两个完整号码，也不修改留存的 OCR 原文。
+        let contactLines = normalizedNewlines
+            .replacingOccurrences(
+                of: #"(?im)^[ \t]*(mobile|cell|tel|office|fax|手机|电话|传真)[ \t]*[:：]?[ \t]*\n[ \t]*(?=[+(\d])"#,
+                with: "$1: ", options: .regularExpression
+            )
+            .replacingOccurrences(
+                of: #"(?im)^[ \t]*(web|website|url|网址|网站)[ \t]*[:：]?[ \t]*\n[ \t]*(?=[a-z0-9-]+\.)"#,
+                with: "$1: ", options: .regularExpression
+            )
+            .replacingOccurrences(of: #"[‐‑‒–−]"#, with: "-", options: .regularExpression)
+            .replacingOccurrences(
+                of: #"(?im)^[ \t]*([mtf])(?=\d[\d .-]{6,18}$)"#,
+                with: "$1: ", options: .regularExpression
+            )
+            .replacingOccurrences(
+                of: #"(?im)^([ \t]*(?:mobile|cell|tel|office|fax|[mtf])[ \t]*[:：]?[ \t]*\+[ \t]*1[ \t.-]+\d{3})[ \t]*\n[ \t]*(?=\d{3}[ .-]?\d{4}[ \t]*$)"#,
+                with: "$1 ", options: .regularExpression
+            )
+            .replacingOccurrences(
+                of: #"(?m)(\+[ \t]*[0-9]{1,3})[ \t]*\n[ \t]*(?=\([0-9]{2,4}\))"#,
+                with: "$1 ", options: .regularExpression
+            )
+            .replacingOccurrences(
+                of: #"(?m)(\+[ \t]*[0-9]{1,3}[ \t]*\([0-9]{2,4}\))[ \t]*\n[ \t]*(?=[0-9]{3,4}[ .-]?[0-9]{4}[ \t]*$)"#,
+                with: "$1 ", options: .regularExpression
+            )
+
         let separatorSet = CharacterSet(charactersIn: "·•|｜")
         var result: [SourceLine] = []
 
-        for physicalLine in normalizedNewlines.components(separatedBy: "\n") {
+        for physicalLine in contactLines.components(separatedBy: "\n") {
             for piece in physicalLine.components(separatedBy: separatorSet) {
                 var text = piece
                     .replacingOccurrences(of: "\t", with: " ")
@@ -251,7 +282,7 @@ public enum BusinessCardFieldParser {
             website: nil,
             mobile: nil,
             phone: nil,
-            faxCount: 0,
+            fax: nil,
             contactLineIndexes: [],
             maskedTexts: lines.map(\.text)
         )
@@ -261,6 +292,8 @@ public enum BusinessCardFieldParser {
 
         var mobiles: [String] = []
         var offices: [String] = []
+        var faxes: [String] = []
+        var emails: [String] = []
         var ambiguous: [PhoneCandidate] = []
         var seenMobiles = Set<String>()
         var seenOffices = Set<String>()
@@ -278,8 +311,8 @@ public enum BusinessCardFieldParser {
             }
             for match in emailMatches {
                 let candidate = originalNSString.substring(with: match.range)
-                if result.email == nil, let normalized = normalizeEmail(candidate) {
-                    result.email = normalized
+                if let normalized = normalizeEmail(candidate), !emails.contains(normalized) {
+                    emails.append(normalized)
                 }
             }
             mask(ranges: emailMatches.map(\.range), in: mutable)
@@ -307,8 +340,13 @@ public enum BusinessCardFieldParser {
             }
             for match in bareMatches {
                 let candidate = (String(mutable) as NSString).substring(with: match.range)
+                let prefix = originalNSString.substring(to: match.range.location)
+                let labeled = prefix.range(
+                    of: #"(?i)(?:\bweb(?:site)?|\burl|网址|网站)\s*[:：]?\s*$"#,
+                    options: .regularExpression
+                ) != nil
                 if bareWebsite == nil,
-                   let normalized = normalizeWebsite(candidate, requireKnownTLD: true) {
+                   let normalized = normalizeWebsite(candidate, requireKnownTLD: !labeled) {
                     bareWebsite = normalized
                 }
             }
@@ -358,7 +396,7 @@ public enum BusinessCardFieldParser {
                         offices.append(normalized)
                     }
                 case .fax:
-                    result.faxCount += 1
+                    if !faxes.contains(normalized) { faxes.append(normalized) }
                 case .none:
                     ambiguous.append(candidate)
                 }
@@ -371,6 +409,8 @@ public enum BusinessCardFieldParser {
             result.maskedTexts[line.index] = String(mutable)
         }
 
+        result.email = emails.isEmpty ? nil : emails.joined(separator: " / ")
+        result.fax = faxes.isEmpty ? nil : faxes.joined(separator: " / ")
         result.website = explicitWebsite ?? bareWebsite
 
         // 无标签号码按版面顺序兜底：第一个视为手机，第二个视为办公电话。
@@ -874,7 +914,7 @@ public enum BusinessCardFieldParser {
         "analytics": 85, "solutions": 85, "design": 85, "architect": 85,
         "architects": 85, "architecture": 85, "systems": 85,
         "services": 85, "agency": 85, "education": 80, "music": 80,
-        "freight": 80, "hospital": 100, "university": 100,
+        "logistics": 85, "electric": 80, "freight": 80, "hospital": 100, "university": 100,
         "college": 100, "bank": 95, "securities": 95, "institute": 100
     ]
 
@@ -1022,7 +1062,7 @@ public enum BusinessCardFieldParser {
     }()
 
     private static let englishTitleRegex = try! NSRegularExpression(
-        pattern: #"(?i)(?<!\p{L})(?:principal\s+architect|attorney\s+at\s+law|head\s+of\s+[a-z][a-z&'\-]*(?:\s+[a-z][a-z&'\-]*){0,2}|(?:director|manager|head|chief|vp|svp|evp)\s+of\s+[a-z][a-z&'\-]*(?:\s+[a-z][a-z&'\-]*){0,2}|(?:vp|svp|evp)\s+[a-z][a-z&'\-]*(?:\s+[a-z][a-z&'\-]*){0,2}|(?:[a-z][a-z&'\-]*\s+){0,3}(?:director|manager|engineer|professor|founder|co-founder|partner|principal|attorney|architect|illustrator|consultant|analyst|designer|developer|specialist|coordinator|supervisor|executive|officer|president|chairman|scientist|researcher|accountant|lawyer|physician|editor|producer|agent|representative))(?!\p{L})"#
+        pattern: #"(?i)(?<!\p{L})(?:principal\s+architect|attorney\s+at\s+law|head\s+of\s+[a-z][a-z&'\-]*(?:\s+[a-z][a-z&'\-]*){0,2}|(?:director|manager|head|chief|vp|svp|evp)\s+of\s+[a-z][a-z&'\-]*(?:\s+[a-z][a-z&'\-]*){0,2}|(?:vp|svp|evp)\s+[a-z][a-z&'\-]*(?:\s+[a-z][a-z&'\-]*){0,2}|(?:[a-z][a-z&'\-]*\s+){0,3}(?:director|manager|engineer|professor|founder|co-founder|partner|principal|attorney|architect|illustrator|consultant|analyst|designer|developer|specialist|coordinator|supervisor|executive|officer|president|chairman|scientist|researcher|accountant|electrician|technician|lawyer|physician|editor|producer|agent|representative))(?!\p{L})"#
     )
 
     private static func matchTitleHits(in text: String) -> [TitleHit] {

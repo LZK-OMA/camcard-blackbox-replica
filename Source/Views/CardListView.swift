@@ -53,6 +53,12 @@ struct CardListView: View {
                         if let startupWarning {
                             startupWarningBanner(startupWarning)
                         }
+                        if let warning = store.cleanupWarning {
+                            HStack {
+                                startupWarningBanner(warning)
+                                Button("重试") { store.retryImageCleanup() }.padding(.trailing)
+                            }
+                        }
                         searchBar(text: $viewModel.query)
                         tagFilterBar
                         if viewModel.isFiltering {
@@ -80,11 +86,19 @@ struct CardListView: View {
                 // 路由值是纯值类型 CardRoute（==/hash 只用 UUID），
                 // 避免 SwiftUI 在转场/属性图更新时访问 SwiftData 模型属性。
                 .navigationDestination(for: CardListViewModel.CardRoute.self) { route in
-                    CardDetailView(
-                        card: route.card,
-                        store: store,
-                        exporter: exporter
-                    )
+                    if let card = viewModel.card(for: route) {
+                        CardDetailView(card: card, store: store, exporter: exporter) { id in
+                            viewModel.deleteAfterDismissal(id: id)
+                        }
+                    }
+                }
+                .alert("删除失败", isPresented: Binding(
+                    get: { viewModel.deletionError != nil },
+                    set: { if !$0 { viewModel.deletionError = nil } }
+                )) {
+                    Button("好", role: .cancel) {}
+                } message: {
+                    Text(viewModel.deletionError ?? "")
                 }
                 .onAppear {
                     // 扫描流程进行中不刷新列表，避免与扫描流程的收尾渲染互相竞争。
@@ -161,7 +175,8 @@ struct CardListView: View {
                 // 相机页直接关闭：覆盖层没有压栈的校对页，直接移除即可。
                 viewModel.dismissScanner()
             },
-            onComplete: { _ in
+            onComplete: { card in
+                viewModel.revealSavedCard(id: card.id)
                 // 保存已由 CardStore 完成。这里先让扫描页内部导航栈 pop 校对页，
                 // 稍后再移除覆盖层，确保移除时没有进行中的导航转场。
                 viewModel.scheduleScannerDismissal()
@@ -302,34 +317,43 @@ struct CardListView: View {
         if viewModel.cards.isEmpty {
             emptyState
         } else {
-            ScrollView {
-                LazyVStack(spacing: 12) {
-                    ForEach(viewModel.rows) { row in
-                        // 普通 Button + 状态驱动导航：不再依赖 NavigationLink，
-                        // 点击不会被 ScrollView 的滑动识别器吞掉。
-                        Button {
-                            print("🎯 名片卡片被点击: \(row.title)")
-                            viewModel.openDetail(cardID: row.id)
-                        } label: {
-                            CardListRow(
-                                row: row,
-                                imageFileManager: store.imageFileManager
-                            )
-                            // 整张卡片（含全部内边距留白）都是命中区域。
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 12) {
+                        ForEach(viewModel.rows) { row in
+                            // 普通 Button + 状态驱动导航：不再依赖 NavigationLink，
+                            // 点击不会被 ScrollView 的滑动识别器吞掉。
+                            Button {
+                                viewModel.openDetail(cardID: row.id)
+                            } label: {
+                                CardListRow(
+                                    row: row,
+                                    query: viewModel.query,
+                                    imageFileManager: store.imageFileManager
+                                )
+                                // 整张卡片（含全部内边距留白）都是命中区域。
+                                .contentShape(Rectangle())
+                            }
+                            // plain 在 LazyVStack 中命中区域可能退化到文本子视图，
+                            // 改用 borderless，保证卡片整块可点。
+                            .buttonStyle(.borderless)
                             .contentShape(Rectangle())
+                            .accessibilityHint("打开名片详情")
                         }
-                        // plain 在 LazyVStack 中命中区域可能退化到文本子视图，
-                        // 改用 borderless，保证卡片整块可点。
-                        .buttonStyle(.borderless)
-                        .contentShape(Rectangle())
-                        .accessibilityHint("打开名片详情")
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                    .padding(.bottom, 110)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 110)
+                .scrollDismissesKeyboard(.immediately)
+                .task(id: viewModel.savedCardID) {
+                    guard let id = viewModel.savedCardID else { return }
+                    await Task.yield()
+                    guard !Task.isCancelled, viewModel.savedCardID == id else { return }
+                    proxy.scrollTo(id, anchor: .top)
+                    viewModel.didRevealCard(id)
+                }
             }
-            .scrollDismissesKeyboard(.immediately)
         }
     }
 
@@ -552,6 +576,18 @@ private struct CardListRow: View {
     /// 纯值快照：视图层绝不接触 SwiftData 模型，避免后台属性图更新时触发
     /// SwiftData 的 performAndWait 与 SwiftUI MovableLock 互等死锁。
     let row: CardListViewModel.CardRowSnapshot
+    let query: String
+
+    private func highlighted(_ value: String) -> Text {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = AttributedString(value)
+        if !term.isEmpty, let range = text.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) {
+            text[range].foregroundColor = AppTheme.accent
+            text[range].backgroundColor = AppTheme.accent.opacity(0.13)
+        }
+        return Text(text)
+    }
+
     let imageFileManager: CardImageFileManager
 
     var body: some View {
@@ -570,7 +606,7 @@ private struct CardListRow: View {
             )
 
             VStack(alignment: .leading, spacing: 5) {
-                Text(row.title)
+                highlighted(row.title)
                     .font(.headline)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -578,7 +614,7 @@ private struct CardListRow: View {
                 if let company = row.company,
                    !company.isEmpty,
                    company != row.title {
-                    Text(company)
+                    highlighted(company)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -586,7 +622,7 @@ private struct CardListRow: View {
 
                 HStack(spacing: 8) {
                     if let jobTitle = row.jobTitle, !jobTitle.isEmpty {
-                        Text(jobTitle)
+                        highlighted(jobTitle)
                             .lineLimit(1)
                     }
 
@@ -596,7 +632,7 @@ private struct CardListRow: View {
                                 .fill(Color.secondary.opacity(0.35))
                                 .frame(width: 3, height: 3)
                         }
-                        Text(primaryNumber)
+                        highlighted(primaryNumber)
                             .monospacedDigit()
                             .lineLimit(1)
                     }

@@ -4,7 +4,7 @@
 //
 //  30 张测试名片的证据采集（无头 / macOS）：
 //  图片 → CardScanPipeline（Vision 区域检测 + 透视校正 + Vision OCR）→ 字段抽取
-//  → 写出 Fixtures/Results/ocr_results.json，供 Scripts/evaluate.py 计算准确率。
+//  → 写出 Reports/RevisionResults/ocr_results.json，供 Scripts/evaluate.py 计算准确率。
 //
 //  运行：
 //    swift test --disable-sandbox --filter EvaluationEvidenceTests
@@ -53,6 +53,8 @@ final class EvaluationEvidenceTests: XCTestCase {
         let scenario: String
         let imagePath: String
         let ocrRawText: String
+        let usedColumnLayout: Bool
+        let emailAlternatives: [String]
         let ocrLines: [OCRLine]
         let meanConfidence: Float
         let didDetectCardBoundary: Bool
@@ -72,12 +74,24 @@ final class EvaluationEvidenceTests: XCTestCase {
         let jobTitle: String?
         let mobile: String?
         let phone: String?
+        let fax: String?
         let email: String?
         let website: String?
         let address: String?
     }
 
     // MARK: - 测试
+
+    func testVerticalFixtureProducesHorizontalCandidate() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let card = try XCTUnwrap(UIImage(contentsOfFile: root.appendingPathComponent("Fixtures/Images/TC07.png").path))
+        let original = try XCTUnwrap(card.cgImage)
+        let candidate = try XCTUnwrap(VerticalCardLayout.reflow(original))
+        XCTAssertGreaterThan(candidate.width, 100)
+        XCTAssertGreaterThan(candidate.height, 100)
+    }
 
     func testGenerateEvaluationResultsForAll30Cards() async throws {
         let repoRoot = URL(fileURLWithPath: #filePath)
@@ -88,7 +102,7 @@ final class EvaluationEvidenceTests: XCTestCase {
 
         let groundTruthURL = repoRoot.appendingPathComponent("ground_truth.json")
         let imagesDirectory = repoRoot.appendingPathComponent("Fixtures/Images", isDirectory: true)
-        let resultsDirectory = repoRoot.appendingPathComponent("Fixtures/Results", isDirectory: true)
+        let resultsDirectory = repoRoot.appendingPathComponent("Reports/RevisionResults", isDirectory: true)
         try FileManager.default.createDirectory(at: resultsDirectory, withIntermediateDirectories: true)
 
         let decoder = JSONDecoder()
@@ -133,6 +147,7 @@ final class EvaluationEvidenceTests: XCTestCase {
                         jobTitle: baselineFields.jobTitle,
                         mobile: baselineFields.mobile,
                         phone: baselineFields.phone,
+                        fax: baselineFields.fax,
                         email: baselineFields.email,
                         website: baselineFields.website,
                         address: baselineFields.address
@@ -146,6 +161,8 @@ final class EvaluationEvidenceTests: XCTestCase {
                     scenario: sample.scenario,
                     imagePath: "Fixtures/Images/\(sample.id).png",
                     ocrRawText: ocr.rawText,
+                    usedColumnLayout: ocr.usedColumnLayout,
+                    emailAlternatives: ocr.emailAlternatives,
                     ocrLines: ocr.lines.map { OCRLine(text: $0.text, confidence: $0.confidence) },
                     meanConfidence: ocr.meanConfidence,
                     didDetectCardBoundary: outcome.didDetectCardBoundary,
@@ -156,6 +173,7 @@ final class EvaluationEvidenceTests: XCTestCase {
                         jobTitle: fields.jobTitle,
                         mobile: fields.mobile,
                         phone: fields.phone,
+                        fax: fields.fax,
                         email: fields.email,
                         website: fields.website,
                         address: fields.address
@@ -168,6 +186,7 @@ final class EvaluationEvidenceTests: XCTestCase {
 
         XCTAssertEqual(results.count, 30, "应采集到 30 条评测结果")
 
+        guard results.count == samples.count else { return }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let file = ResultsFile(

@@ -118,6 +118,25 @@ struct CardQuadEditorView: View {
                     style: StrokeStyle(lineWidth: 2, lineJoin: .round)
                 )
 
+            ForEach(0..<4, id: \.self) { edge in
+                let center = Self.displayPoint(quad.midpoint(of: edge), in: imageRect)
+                Capsule()
+                    .fill(.white)
+                    .overlay(Capsule().strokeBorder(AppTheme.accent, lineWidth: 2))
+                    .frame(width: edge.isMultiple(of: 2) ? 28 : 12,
+                           height: edge.isMultiple(of: 2) ? 12 : 28)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                    .position(center)
+                    .gesture(
+                        DragGesture(minimumDistance: 1, coordinateSpace: .named("quadCanvas"))
+                            .onChanged { value in
+                                quad.moveEdge(edge, to: Self.normalizedPoint(value.location, in: imageRect))
+                            }
+                    )
+                    .accessibilityLabel(Text(["上边", "右边", "下边", "左边"][edge]))
+            }
+
             // 四角拖拽手柄（顺序：0 左上 / 1 右上 / 2 右下 / 3 左下）
             ForEach(0..<4, id: \.self) { index in
                 let point = Self.displayPoint(quad.corners[index], in: imageRect)
@@ -158,7 +177,7 @@ struct CardQuadEditorView: View {
         HStack(spacing: 8) {
             Image(systemName: "hand.draw")
                 .foregroundStyle(AppTheme.accent)
-            Text("拖动四个白色圆点，让四角贴住名片边缘")
+            Text("拖动圆点调整角，拖动短条平移边")
                 .foregroundStyle(.secondary)
             Spacer(minLength: 8)
             Button("重置") {
@@ -172,7 +191,7 @@ struct CardQuadEditorView: View {
 
     private var bottomBar: some View {
         HStack(spacing: 12) {
-            Text("确认后会重新生成校正图；不会重新识别文字，也不影响已识别的字段。")
+            Text("完成后可用校正图重新识别，已手改的内容会保留。")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
                 .multilineTextAlignment(.leading)

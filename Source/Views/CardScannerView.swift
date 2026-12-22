@@ -89,19 +89,18 @@ struct CardScannerView: View {
                         initialQuad: viewModel.detectedQuad
                     ) { card in
                         // 保存成功：只先复位导航标志（让栈 pop），草稿在
-                        // onDisappear 里统一清理；随后宿主立即关闭 cover。
+                        // 导航退出时统一清理；随后宿主立即关闭 cover。
                         // 这里没有任何 Task.sleep / 让出 / 阻塞等待。
                         viewModel.dismissReview()
                         onComplete(card)
                     }
-                    .onDisappear {
-                        // 用户取消 / 返回时同样复位，避免 reviewPresented
-                        // 残留 true 导致后续扫描无法再次 push。
-                        viewModel.finishReview()
-                    }
                 } else {
                     EmptyView()
                 }
+            }
+            .onChange(of: viewModel.reviewPresented) { wasPresented, presented in
+                // 全屏裁剪或图片预览会遮盖校对页，但不应销毁草稿。
+                if wasPresented && !presented { viewModel.finishReview() }
             }
             .alert(item: $viewModel.failure) { failure in
                 if failure.image != nil {

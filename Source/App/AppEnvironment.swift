@@ -42,8 +42,10 @@ final class AppEnvironment {
         )
         self.cardStore = CardStore(
             repository: repository,
-            imageFileManager: imageFileManager
+            imageFileManager: imageFileManager,
+            canRetryCleanup: startupWarning == nil
         )
+        if startupWarning == nil { self.cardStore.retryImageCleanup() }
     }
 
     // MARK: - 生产
@@ -89,8 +91,21 @@ final class AppEnvironment {
     @MainActor
     static func makeForAppLaunchAsync() async throws -> AppEnvironment {
         #if DEBUG
-        // UI 自动化测试启动参数：在创建容器之前清空磁盘数据，保证用例从确定状态开始。
-        resetPersistentDataForUITestsIfNeeded()
+        // 绝不清理用户数据库。即使测试存储初始化失败也不能转用默认库。
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-uiTestResetData") || arguments.contains("-uiTestResumeData") {
+            let root = FileManager.default.temporaryDirectory
+                .appendingPathComponent("CamCardUITestData", isDirectory: true)
+            if arguments.contains("-uiTestResetData"),
+               FileManager.default.fileExists(atPath: root.path) {
+                try FileManager.default.removeItem(at: root)
+            }
+            let container = try CardRepository.makePersistentContainer(
+                storeURL: root.appendingPathComponent("tests.store")
+            )
+            return AppEnvironment(container: container,
+                                  imageFileManager: CardImageFileManager(baseDirectory: root))
+        }
         #endif
 
         do {
@@ -149,34 +164,6 @@ final class AppEnvironment {
             configurations: configuration
         )
     }
-
-    // MARK: - UI 测试支持（仅 Debug）
-
-#if DEBUG
-    /// 由启动参数 `-uiTestResetData` 触发：删除磁盘 SwiftData store 与图片目录。
-    /// 仅用于 UI 自动化测试，生产构建不包含。
-    @MainActor
-    static func resetPersistentDataForUITestsIfNeeded() {
-        guard ProcessInfo.processInfo.arguments.contains("-uiTestResetData") else { return }
-
-        let fileManager = FileManager.default
-        if let support = try? fileManager.url(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask,
-            appropriateFor: nil,
-            create: true
-        ) {
-            for name in ["default.store", "default.store-shm", "default.store-wal"] {
-                try? fileManager.removeItem(at: support.appendingPathComponent(name))
-            }
-        }
-        if let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first {
-            try? fileManager.removeItem(
-                at: documents.appendingPathComponent("Cards", isDirectory: true)
-            )
-        }
-    }
-#endif
 
     // MARK: - Preview
 

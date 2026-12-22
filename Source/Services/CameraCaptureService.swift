@@ -67,7 +67,17 @@ final class CameraCaptureService: NSObject, @unchecked Sendable {
 
     /// 会话对象延迟创建：模拟器 / 无相机设备时完全不实例化 AVFoundation 对象，
     /// 避免这类对象在页面销毁时于主线程的析构路径上等待 AVFoundation 内部锁。
-    lazy var session = AVCaptureSession()
+    private let sessionLock = NSLock()
+    private var currentSession: AVCaptureSession?
+    var session: AVCaptureSession {
+        // 预览主线程和配置队列可能同时首次取用，避免 lazy 属性重复初始化。
+        sessionLock.lock()
+        defer { sessionLock.unlock() }
+        if let currentSession { return currentSession }
+        let created = AVCaptureSession()
+        currentSession = created
+        return created
+    }
 
     /// 当前相机是否支持闪光灯。
     ///
@@ -102,12 +112,14 @@ final class CameraCaptureService: NSObject, @unchecked Sendable {
         qos: .userInitiated
     )
     private let captureLock = NSLock()
+    private var pendingPhotoID: Int64?
     private var captureContinuation: CheckedContinuation<UIImage, Error>?
     private var isConfigured = false
 
     // MARK: - 启停
 
     /// 配置（仅一次）并启动会话。
+    @MainActor
     func start() async throws {
         guard Self.hasCameraDevice else {
             throw CameraCaptureError.noCamera
@@ -125,6 +137,10 @@ final class CameraCaptureService: NSObject, @unchecked Sendable {
                     if !self.session.isRunning {
                         self.session.startRunning()
                     }
+                    guard self.session.isRunning else {
+                        continuation.resume(throwing: CameraCaptureError.sessionNotRunning)
+                        return
+                    }
                     continuation.resume()
                 } catch {
                     continuation.resume(throwing: error)
@@ -135,19 +151,19 @@ final class CameraCaptureService: NSObject, @unchecked Sendable {
 
     /// 停止会话。异步派发到 sessionQueue，不阻塞主线程。
     /// 若此时仍有待回调的拍摄，主动结束 continuation，避免调用方永久挂起。
+    @MainActor
     func stop() {
-        // 没有相机设备时从未创建 session，无需也不应触碰 AVFoundation。
-        guard Self.hasCameraDevice else { return }
-        sessionQueue.async { [weak self] in
-            guard let self else { return }
+        // 与启动、拍照按调用顺序入队。设备断开时也必须唤醒等待中的拍摄。
+        sessionQueue.async { [self] in
 
             self.captureLock.lock()
             let pending = self.captureContinuation
             self.captureContinuation = nil
+            self.pendingPhotoID = nil
             self.captureLock.unlock()
             pending?.resume(throwing: CameraCaptureError.sessionNotRunning)
 
-            if self.session.isRunning {
+            if self.isConfigured, self.session.isRunning {
                 self.session.stopRunning()
             }
         }
@@ -156,6 +172,7 @@ final class CameraCaptureService: NSObject, @unchecked Sendable {
     // MARK: - 拍照
 
     /// 拍摄一张照片。返回的 UIImage 保留 EXIF orientation，由扫描流水线统一归一化。
+    @MainActor
     func capturePhoto(flashMode: AVCaptureDevice.FlashMode) async throws -> UIImage {
         guard Self.hasCameraDevice else {
             throw CameraCaptureError.noCamera
@@ -172,20 +189,22 @@ final class CameraCaptureService: NSObject, @unchecked Sendable {
                     return
                 }
 
+                let settings = AVCapturePhotoSettings()
                 self.captureLock.lock()
                 if self.captureContinuation != nil {
                     self.captureLock.unlock()
                     continuation.resume(throwing: CameraCaptureError.captureInProgress)
                     return
                 }
+                self.pendingPhotoID = settings.uniqueID
                 self.captureContinuation = continuation
                 self.captureLock.unlock()
 
-                let settings = AVCapturePhotoSettings()
                 if self.photoOutput.supportedFlashModes.contains(flashMode) {
                     settings.flashMode = flashMode
                 }
-                settings.photoQualityPrioritization = .quality
+                // 与当前输出上限保持一致，不能请求高于会话支持的画质。
+                settings.photoQualityPrioritization = self.photoOutput.maxPhotoQualityPrioritization
                 if self.photoOutput.maxPhotoDimensions.width > 0 {
                     settings.maxPhotoDimensions = self.photoOutput.maxPhotoDimensions
                 }
@@ -262,6 +281,22 @@ final class CameraCaptureService: NSObject, @unchecked Sendable {
 
 extension CameraCaptureService: AVCapturePhotoCaptureDelegate {
 
+    func photoOutput(_ output: AVCapturePhotoOutput,
+                     didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings,
+                     error: Error?) {
+        guard let error else { return }
+        captureLock.lock()
+        guard pendingPhotoID == resolvedSettings.uniqueID else {
+            captureLock.unlock()
+            return
+        }
+        let pending = captureContinuation
+        pendingPhotoID = nil
+        captureContinuation = nil
+        captureLock.unlock()
+        pending?.resume(throwing: CameraCaptureError.captureFailed(error))
+    }
+
     func photoOutput(
         _ output: AVCapturePhotoOutput,
         didFinishProcessingPhoto photo: AVCapturePhoto,
@@ -279,6 +314,12 @@ extension CameraCaptureService: AVCapturePhotoCaptureDelegate {
         }
 
         captureLock.lock()
+        // 重拍时上一轮的延迟回调不能消费新请求的 continuation。
+        guard pendingPhotoID == photo.resolvedSettings.uniqueID else {
+            captureLock.unlock()
+            return
+        }
+        pendingPhotoID = nil
         let continuation = captureContinuation
         captureContinuation = nil
         captureLock.unlock()

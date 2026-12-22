@@ -72,6 +72,25 @@ struct ManualCardQuad: Equatable, Sendable {
         }
     }
 
+    func midpoint(of edge: Int) -> CGPoint {
+        let a = corners[edge], b = corners[(edge + 1) % 4]
+        return CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
+    }
+
+    /// 水平边上下平移，竖直边左右平移。共用位移量，触边时不改变斜率。
+    mutating func moveEdge(_ edge: Int, to target: CGPoint) {
+        guard corners.indices.contains(edge) else { return }
+        let next = (edge + 1) % 4
+        let a = corners[edge], b = corners[next], center = midpoint(of: edge)
+        let horizontal = edge == 0 || edge == 2
+        let dx = horizontal ? 0 : min(1 - max(a.x, b.x), max(-min(a.x, b.x), target.x - center.x))
+        let dy = horizontal ? min(1 - max(a.y, b.y), max(-min(a.y, b.y), target.y - center.y)) : 0
+        var candidate = self
+        candidate.setCorner(edge, to: CGPoint(x: a.x + dx, y: a.y + dy))
+        candidate.setCorner(next, to: CGPoint(x: b.x + dx, y: b.y + dy))
+        if candidate.isValid { self = candidate }
+    }
+
     func clamped() -> ManualCardQuad {
         ManualCardQuad(
             topLeft: topLeft,
@@ -120,6 +139,9 @@ struct ManualCardQuad: Equatable, Sendable {
         for index in 0..<4 {
             let a = points[index]
             let b = points[(index + 1) % 4]
+            let c = points[(index + 2) % 4]
+            let turn = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)
+            guard turn > 1e-6 else { return false }
             if hypot(a.x - b.x, a.y - b.y) < 0.05 {
                 return false
             }

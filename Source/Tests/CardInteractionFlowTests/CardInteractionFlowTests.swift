@@ -125,7 +125,8 @@ final class CardInteractionFlowTests: XCTestCase {
         XCTAssertTrue(routed, "❌ 卡在 openDetail 返回值：点击没有写入导航路由")
         XCTAssertEqual(viewModel.route.count, 1, "导航路由应恰好有 1 个目的地")
         XCTAssertEqual(viewModel.route.first?.id, card.id)
-        XCTAssertTrue(viewModel.route.first?.card === card, "❌ 卡在 route：路由没有携带被点击的那张名片")
+        let route = try XCTUnwrap(viewModel.route.first)
+        XCTAssertTrue(viewModel.card(for: route) === card)
     }
 
     // MARK: - 动作 C：列表就绪后必须处于空闲可交互态

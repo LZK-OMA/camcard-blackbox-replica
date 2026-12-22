@@ -23,10 +23,65 @@ final class ReferenceSuiteUITests: XCTestCase {
 
     private func launchApp(reset: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = reset ? ["-uiTestResetData"] : []
+        app.launchArguments = reset ? ["-uiTestResetData"] : ["-uiTestResumeData"]
         app.launch()
         return app
     }
+
+    #if targetEnvironment(simulator)
+    func testSimulatedSessionResumesAfterBackground() {
+        let app = XCUIApplication()
+        app.launchEnvironment["CAMCARD_TEST_CAMERA"] = "photo"
+        app.launchArguments = ["-uiTestResetData"]
+        app.launch()
+        enterScanner(app)
+        let shutter = app.buttons["拍摄"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: 15))
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10)
+            || app.state == .runningBackgroundSuspended)
+        app.activate()
+        let enabled = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true AND enabled == true"), object: shutter)
+        wait(for: [enabled], timeout: 15)
+        shutter.tap()
+        XCTAssertTrue(app.buttons["使用照片"].waitForExistence(timeout: 10))
+    }
+
+    func testSimulatedPermissionDenialOffersFallbacks() {
+        let app = XCUIApplication()
+        app.launchEnvironment["CAMCARD_TEST_CAMERA"] = "denied"
+        app.launchArguments = ["-uiTestResetData"]
+        app.launch()
+        enterScanner(app)
+        XCTAssertTrue(app.staticTexts["无法访问相机"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["去设置"].exists)
+        XCTAssertTrue(app.buttons["从相册导入"].exists)
+    }
+
+    // 只替代硬件输入。照片确认后仍走实际 Vision 流水线。
+    func testSimulatedCaptureFailureRetryRetakeAndConfirm() {
+        let app = XCUIApplication()
+        app.launchEnvironment["CAMCARD_TEST_CAMERA"] = "failOnce"
+        app.launchArguments = ["-uiTestResetData"]
+        app.launch()
+        enterScanner(app)
+        let shutter = app.buttons["拍摄"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: 15))
+        shutter.tap()
+        let alert = app.alerts["相机提示"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        alert.buttons["好"].tap()
+        shutter.tap()
+        XCTAssertTrue(app.buttons["重拍"].waitForExistence(timeout: 10))
+        app.buttons["重拍"].tap()
+        XCTAssertTrue(shutter.waitForExistence(timeout: 10))
+        shutter.tap()
+        XCTAssertTrue(app.buttons["使用照片"].waitForExistence(timeout: 10))
+        app.buttons["使用照片"].tap()
+        XCTAssertTrue(app.buttons["确认保存"].waitForExistence(timeout: 45))
+    }
+    #endif
 
     private func enterScanner(_ app: XCUIApplication) {
         let scanFirst = app.buttons["扫描第一张名片"]
@@ -147,6 +202,9 @@ final class ReferenceSuiteUITests: XCTestCase {
             app.buttons["使用示例名片"].tap()
         } else {
             app.buttons["拍摄"].tap()
+            let usePhoto = app.buttons["使用照片"]
+            XCTAssertTrue(usePhoto.waitForExistence(timeout: 15))
+            usePhoto.tap()
         }
 
         XCTAssertTrue(
@@ -173,6 +231,35 @@ final class ReferenceSuiteUITests: XCTestCase {
     }
 
     // MARK: - T12 保存后回到列表并出现新名片
+
+    func testRestoreRequiresConfirmationAndReturnsFields() {
+        let app = launchApp()
+        sampleFlowToCorrection(app)
+        openMoreMenu(app)
+        app.buttons["清空全部字段"].tap()
+        let restore = app.buttons["恢复最近一次识别结果"]
+        XCTAssertTrue(restore.waitForExistence(timeout: 10))
+        restore.tap()
+        let alert = app.alerts["恢复最近一次识别结果？"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        alert.buttons["取消"].tap()
+        XCTAssertTrue(restore.waitForExistence(timeout: 10))
+        restore.tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        alert.buttons["恢复"].tap()
+        saveAndRequireCard(app)
+    }
+
+    func testSaveWhileFilteringTaggedCardsRevealsUntaggedCard() {
+        let app = launchApp()
+        let filter = app.buttons["已打标签"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 15))
+        filter.tap()
+        sampleFlowToCorrection(app)
+        saveAndRequireCard(app)
+        XCTAssertFalse(filter.isSelected)
+        XCTAssertTrue(app.buttons["全部"].isSelected)
+    }
 
     func test_T12_save_returnsToListWithNewCard() {
         let app = launchApp()
@@ -354,6 +441,31 @@ final class ReferenceSuiteUITests: XCTestCase {
         )
     }
 
+    func testBottomDeleteCancelThenConfirmAndRelaunch() {
+        let app = launchApp()
+        sampleFlowToCorrection(app)
+        saveAndRequireCard(app)
+        openDetail(app)
+
+        let bottomDelete = app.buttons["删除"].firstMatch
+        XCTAssertTrue(bottomDelete.waitForExistence(timeout: 10))
+        bottomDelete.tap()
+        let cancel = app.buttons["取消"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(app.navigationBars["名片详情"].exists)
+        bottomDelete.tap()
+        let confirm = app.otherElements["删除这张名片？"].firstMatch.buttons["删除"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts["还没有名片"].waitForExistence(timeout: 20))
+        XCTAssertEqual(app.state, .runningForeground)
+        app.terminate()
+        app.launchArguments = ["-uiTestResumeData"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["还没有名片"].waitForExistence(timeout: 20))
+    }
+
     // MARK: - T18 冷启动持久化
 
     func test_T18_persistence_survivesRelaunch() {
@@ -362,7 +474,7 @@ final class ReferenceSuiteUITests: XCTestCase {
         saveAndRequireCard(app)
 
         app.terminate()
-        app.launchArguments = []   // 重启时不清空数据
+        app.launchArguments = ["-uiTestResumeData"]   // 重启同一份隔离测试库
         app.launch()
 
         XCTAssertTrue(

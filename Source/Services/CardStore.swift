@@ -61,13 +61,18 @@ final class CardStore {
     private(set) var revision = 0
 
     var errorMessage: String?
+    private(set) var cleanupWarning: String?
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
+    private let canRetryCleanup: Bool
 
     // MARK: 初始化
 
     init(
         repository: CardRepository,
-        imageFileManager: CardImageFileManager = .shared
+        imageFileManager: CardImageFileManager = .shared,
+        canRetryCleanup: Bool = true
     ) {
+        self.canRetryCleanup = canRetryCleanup
         self.repository = repository
         self.imageFileManager = imageFileManager
         reload()
@@ -153,6 +158,7 @@ final class CardStore {
                 createdAt: Date(),
                 source: draft.source
             )
+            card.scanEvidenceData = try JSONEncoder().encode(draft.evidence)
             values.apply(to: card)
             try card.validateForSaving()
             try repository.save(card)
@@ -247,9 +253,23 @@ final class CardStore {
 
     // MARK: - 写：删除
 
-    func delete(_ card: BusinessCard) throws {
+    func retryImageCleanup() {
+        guard canRetryCleanup else { return }
         do {
-            try repository.delete(card)
+            try repository.retryImageCleanup()
+            cleanupWarning = nil
+        } catch {
+            cleanupWarning = "仍有名片图片未能清理，请稍后重试。"
+        }
+    }
+
+    func delete(_ card: BusinessCard) throws {
+        try delete(id: card.id)
+    }
+
+    func delete(id: UUID) throws {
+        do {
+            try repository.delete(id: id)
             reload()
         } catch {
             // 数据库删除成功后，仅图片清理失败不应让详情页误以为「未删除」。
@@ -257,6 +277,15 @@ final class CardStore {
             if let repositoryError = error as? CardRepositoryError {
                 switch repositoryError {
                 case .imageCleanupFailed:
+                    cleanupWarning = "名片记录已删除，图片尚未清理完成。"
+                    if canRetryCleanup {
+                        retryTask?.cancel()
+                        retryTask = Task { @MainActor [weak self] in
+                            try? await Task.sleep(for: .seconds(2))
+                            guard !Task.isCancelled else { return }
+                            self?.retryImageCleanup()
+                        }
+                    }
                     return
                 default:
                     break
@@ -271,9 +300,8 @@ final class CardStore {
     /// 保存前的软性重复检测：手机号完全相同，或姓名 + 公司完全相同。
     /// 编辑已有名片时不应调用（会命中自己）。
     func hasPotentialDuplicate(for values: CardFormValues) -> Bool {
-        if let mobile = values.trimmedValue(for: .mobile),
-           (try? repository.exists(matching: mobile)) == true {
-            return true
+        for mobile in ContactValues.phones(values.mobile) {
+            if (try? repository.exists(matching: mobile)) == true { return true }
         }
 
         if let name = values.trimmedValue(for: .name),

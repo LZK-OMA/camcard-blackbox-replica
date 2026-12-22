@@ -96,16 +96,24 @@ final class CardListViewModel {
     /// （内部访问 `id`）并可能发生在后台渲染线程 => 同样触发 performAndWait 死锁。
     struct CardRoute: Hashable {
         let id: UUID
-        let card: BusinessCard
+    }
 
-        static func == (lhs: CardRoute, rhs: CardRoute) -> Bool {
-            lhs.id == rhs.id
-        }
+    /// 路由和删除请求只保存 UUID。详情退出之后才提交删除。
+    func card(for route: CardRoute) -> BusinessCard? {
+        store.cards.first { $0.id == route.id }
+    }
 
-        func hash(into hasher: inout Hasher) {
-            hasher.combine(id)
+    func deleteAfterDismissal(id: UUID) {
+        do {
+            try store.delete(id: id)
+            selectedTags.formIntersection(store.allTags)
+            reload()
+        } catch {
+            deletionError = error.localizedDescription
         }
     }
+
+    var deletionError: String?
 
     // MARK: - 查询
 
@@ -291,13 +299,27 @@ final class CardListViewModel {
     private(set) var scannerSessionID = UUID()
     /// 保存成功后的关闭请求是否已排队，防止重复触发。
     private(set) var isScannerDismissScheduled = false
+    private(set) var savedCardID: UUID?
+
+    func revealSavedCard(id: UUID) {
+        searchTask?.cancel()
+        query = ""
+        selectedTags.removeAll()
+        onlyTagged = false
+        reload()
+        savedCardID = id
+    }
+
+    func didRevealCard(_ id: UUID) {
+        if savedCardID == id { savedCardID = nil }
+    }
 
     /// 卡片点击唯一入口：把选中的名片交给路由。
     /// 返回是否成功写入（路由状态变化即视为成功）。
     @discardableResult
     @MainActor
     func openDetail(_ card: BusinessCard) -> Bool {
-        route.append(CardRoute(id: card.id, card: card))
+        route.append(CardRoute(id: card.id))
         return route.last?.id == card.id
     }
 
@@ -340,9 +362,11 @@ final class CardListViewModel {
     func scheduleScannerDismissal(delay: Duration = .milliseconds(400)) {
         guard !isScannerDismissScheduled else { return }
         isScannerDismissScheduled = true
+        let session = scannerSessionID
 
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: delay)
+            guard self?.scannerSessionID == session else { return }
             self?.isScannerPresented = false
             print("🌀 扫描覆盖层已移除（等内部导航 pop 完成后）")
         }

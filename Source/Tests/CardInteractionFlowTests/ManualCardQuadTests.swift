@@ -76,3 +76,19 @@ final class ManualCardQuadTests: XCTestCase {
         XCTAssertNotNil(ManualCardQuad(corners: ManualCardQuad.cardDefault.corners))
     }
 }
+
+extension ManualCardQuadTests {
+    func testEdgeMovesTogetherAndRejectsInversion() {
+        var quad = ManualCardQuad.cardDefault
+        let bottom = quad.bottomRight
+        quad.moveEdge(0, to: CGPoint(x: 0.8, y: 0.25))
+        XCTAssertEqual(quad.topLeft.y, 0.25, accuracy: 0.0001)
+        XCTAssertEqual(quad.topRight.y, 0.25, accuracy: 0.0001)
+        XCTAssertEqual(quad.bottomRight, bottom)
+        let valid = quad
+        quad.moveEdge(0, to: CGPoint(x: 0.5, y: 1))
+        XCTAssertEqual(quad, valid)
+        quad.setCorner(0, to: CGPoint(x: 0.8, y: 0.8))
+        XCTAssertFalse(quad.isValid)
+    }
+}

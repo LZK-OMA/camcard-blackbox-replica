@@ -1,5 +1,11 @@
 # 名片全能王（CamCard Clone）
 
+## 期末修订 1.1（构建 2，待 Mac 复测）
+
+先阅读 [模拟器验证指南](Reports/Mac-Verification.md) 和 [用户反馈与增量规格](Reports/Revision-SDD.md)。源代码、SwiftPM 用例和 Xcode UI 用例已更新。首次报告、截图、演示视频和 Fixtures/Results 保留作历史对照。期末测试结果另写入 Reports/RevisionResults。本轮改动整理成了 [期末修订 Prompt](Reports/Revision-Log.md)。
+
+在 Mac 项目根目录运行 `bash Scripts/verify_mac.sh`。正常启动不注入模拟相机，模拟器可通过系统相册选择真实图片。
+
 > GitHub 仓库：https://github.com/LZK-OMA/camcard-blackbox-replica
 
 > 项目报告：`Reports/名片全能王复刻报告.pdf`
@@ -13,7 +19,7 @@
   → AVFoundation 相机预览拍摄 / PhotosPicker 相册选图
   → 名片区域检测 + 透视校正 + Vision OCR
   → BusinessCardFieldParser 字段抽取
-  → 人工校对页 Human-in-the-Loop（8 字段可编辑 / 清空 / 二次确认）
+  → 人工校对页 Human-in-the-Loop（8 个核心字段与传真可编辑 / 清空 / 二次确认）
   → 图片写入沙盒 + SwiftData 持久化
   → 名片夹自动刷新
   → 详情页（电话 / 邮件 / Safari / 标签 / 备注 / 删除 / vCard / 通讯录）
@@ -26,7 +32,7 @@
 | `Source/Views/CardListView.swift` | 名片夹首页：搜索、标签筛选、排序、空态、卡片列表、扫描悬浮入口 |
 | `Source/Views/CameraCaptureView.swift` | AVFoundation 实时取景、相机权限引导、闪光灯、拍摄、重拍、相册切换 |
 | `Source/Views/CardScannerView.swift` | 扫描流程协调器：相机/相册取图、流水线进度、自动 push 校对页 |
-| `Source/Views/CardCorrectionView.swift` | **核心考点**：人工校对 8 字段、置信度提示、重复检测、图片落盘保存 |
+| `Source/Views/CardCorrectionView.swift` | **核心考点**：人工校对 8 个核心字段及传真、置信度提示、重复检测、图片落盘保存 |
 | `Source/Views/CardDetailView.swift` | 详情：原图/校正图、全部字段、标签增删、备注编辑、系统联动、导出、删除 |
 | `Source/Views/Components/` | 缩略图异步加载、流式标签布局、全屏缩放预览、分享面板、Toast、字段行 |
 | `Source/ViewModels/` | 五个页面的 MVVM ViewModel（含 `CameraCaptureViewModel`） |
@@ -100,16 +106,16 @@
    - `NSContactsUsageDescription`：用于「导出到联系人」。
    - `NSPhotoLibraryUsageDescription`（可选）：本实现使用 PhotosPicker，通常无需完整相册权限。
    - 仓库已提供 `Source/App/Info.plist` 模板，可直接作为 Target 的 Info.plist，或把上述键合并进现有 Info.plist。
-4. 最低部署版本 iOS 17.0。App 不需要网络权限或定位权限。
+4. Xcode 工程最低部署版本 iOS 17.4。App 不需要网络权限或定位权限。
 
-## 验证
+## 第一次作业验证记录（不代表本轮结果）
 
 - 既有解析器测试：`swift test --disable-sandbox` → 12/12 通过。
 - 全量 iOS 源码在 `-strict-concurrency=complete` 下类型检查通过（使用 `swiftc -typecheck`，未运行 `xcodebuild`）。
 - 数据链路端到端自检（示例图 → 图片落盘 → SwiftData 保存 → 搜索/标签/备注 → vCard → 编辑 → 删除）全部通过。
 - 相机取景、权限弹窗、闪光灯与真实拍摄需要在真机验证；模拟器会自动进入「无可用相机」降级页，仍可用相册或示例名片走通后续流程。
 
-## 截图
+## 第一次作业截图
 
 | 名片夹空态 | 名片夹列表 |
 | --- | --- |

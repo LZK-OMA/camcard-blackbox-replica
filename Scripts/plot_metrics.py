@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-plot_metrics.py — 从 Fixtures/Results/metrics.json 生成报告用图表。
+plot_metrics.py — 从 Reports/RevisionResults/metrics.json 生成报告用图表。
 
 产物：
-  Reports/charts/field_accuracy.png   抽取层 vs 端到端 字段准确率对比
-  Reports/charts/error_breakdown.png  端到端字段错误归因
+  Reports/RevisionResults/charts/field_accuracy.png   抽取层 vs 端到端 字段准确率对比
+  Reports/RevisionResults/charts/error_breakdown.png  端到端字段错误归因
 
 依赖 Pillow（使用带 Pillow 的 Python 解释器运行）。
 """
@@ -17,8 +17,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
-METRICS_PATH = ROOT / "Fixtures/Results/metrics.json"
-CHARTS_DIR = ROOT / "Reports/charts"
+METRICS_PATH = ROOT / "Reports/RevisionResults/metrics.json"
+CHARTS_DIR = ROOT / "Reports/RevisionResults/charts"
 FONT_PATH = "/System/Library/Fonts/Hiragino Sans GB.ttc"
 
 
@@ -93,12 +93,12 @@ def draw_error_breakdown(metrics: dict) -> Path:
     for error in errors:
         reasons[error["reason"]] = reasons.get(error["reason"], 0) + 1
 
-    width, height = 1000, 340
+    width, height = 1000, max(340, 170 + 74 * len(reasons))
     image = Image.new("RGB", (width, height), (250, 250, 247))
     draw = ImageDraw.Draw(image)
     draw.text(
         (40, 24),
-        f"端到端 {len(errors)} 处字段错误的归因（全部来自 OCR 层）",
+        f"端到端 {len(errors)} 处字段差异的初步归因",
         font=font(24, True),
         fill=(30, 30, 30),
     )
@@ -114,7 +114,7 @@ def draw_error_breakdown(metrics: dict) -> Path:
 
     draw.text(
         (40, height - 42),
-        "竖排 TC07 占 7 处；形近字替换占 4 处（i/l/j、0/O）。",
+        "归因由评测脚本推断，请结合 OCR 原文及名片图像复核。",
         font=font(15),
         fill=(120, 120, 120),
     )

@@ -125,36 +125,48 @@ final class ContactExporter {
         let store = CNContactStore()
         try await ensureContactsAccess(store)
 
+        let contact = makeContact(for: card)
+        let request = CNSaveRequest()
+        request.add(contact, toContainerWithIdentifier: nil)
+        do {
+            try store.execute(request)
+        } catch {
+            throw ContactExporterError.contactsSaveFailed(error)
+        }
+    }
+
+    func makeContact(for card: BusinessCard) -> CNMutableContact {
         let name = splitName(card.name)
         let contact = CNMutableContact()
+        contact.nickname = name.alternate
 
         contact.familyName = name.family
         contact.givenName = name.given
         contact.organizationName = card.company ?? ""
         contact.jobTitle = card.jobTitle ?? ""
 
-        contact.phoneNumbers = phoneValues(card.mobile).map { value in
+        contact.phoneNumbers = ContactValues.phones(card.mobile).map { value in
             CNLabeledValue(
                 label: CNLabelPhoneNumberMobile,
                 value: CNPhoneNumber(stringValue: value)
             )
-        } + phoneValues(card.phone).map { value in
+        } + ContactValues.phones(card.phone).map { value in
             CNLabeledValue(
                 label: CNLabelPhoneNumberMain,
                 value: CNPhoneNumber(stringValue: value)
             )
-        } + phoneValues(card.fax).map { value in
+        } + ContactValues.phones(card.fax).map { value in
             CNLabeledValue(
                 label: CNLabelPhoneNumberWorkFax,
                 value: CNPhoneNumber(stringValue: value)
             )
         }
 
-        contact.emailAddresses = splitValues(card.email).map { value in
+        contact.emailAddresses = ContactValues.emails(card.email).map { value in
             CNLabeledValue(label: CNLabelWork, value: value as NSString)
         }
 
-        contact.urlAddresses = splitValues(card.website).map { value in
+        contact.urlAddresses = websiteValues(card.website).map { value in
             CNLabeledValue(label: CNLabelURLAddressHomePage, value: value as NSString)
         }
 
@@ -174,14 +186,7 @@ final class ContactExporter {
         // 注意：vCard 的 NOTE 可以自由写入；系统通讯录的 note 字段需要额外授权，
         // 未申请 com.apple.developer.contacts.notes 权限时写入会失败，因此这里不写。
 
-        let request = CNSaveRequest()
-        request.add(contact, toContainerWithIdentifier: nil)
-
-        do {
-            try store.execute(request)
-        } catch {
-            throw ContactExporterError.contactsSaveFailed(error)
-        }
+        return contact
     }
 
     // MARK: - vCard body
@@ -194,6 +199,7 @@ final class ContactExporter {
 
         lines.append("N:\(escape(name.family));\(escape(name.given));;;")
         lines.append("FN:\(escape(displayName))")
+        if !name.alternate.isEmpty { lines.append("NICKNAME:\(escape(name.alternate))") }
 
         if let company = card.company, !company.isEmpty {
             lines.append("ORG:\(escape(company))")
@@ -202,20 +208,20 @@ final class ContactExporter {
             lines.append("TITLE:\(escape(jobTitle))")
         }
 
-        for number in splitValues(card.mobile) {
+        for number in ContactValues.phones(card.mobile) {
             lines.append("TEL;TYPE=CELL:\(escape(number))")
         }
-        for number in splitValues(card.phone) {
+        for number in ContactValues.phones(card.phone) {
             lines.append("TEL;TYPE=WORK,VOICE:\(escape(number))")
         }
-        for number in splitValues(card.fax) {
+        for number in ContactValues.phones(card.fax) {
             lines.append("TEL;TYPE=WORK,FAX:\(escape(number))")
         }
 
-        for email in splitValues(card.email) {
+        for email in ContactValues.emails(card.email) {
             lines.append("EMAIL;TYPE=INTERNET:\(escape(email))")
         }
-        for website in splitValues(card.website) {
+        for website in websiteValues(card.website) {
             lines.append("URL:\(escape(website))")
         }
 
@@ -272,7 +278,7 @@ final class ContactExporter {
         return result
     }
 
-    private func splitValues(_ raw: String?) -> [String] {
+    private func websiteValues(_ raw: String?) -> [String] {
         guard let raw else { return [] }
         return raw
             .components(separatedBy: " / ")
@@ -285,6 +291,7 @@ final class ContactExporter {
     private struct NameParts {
         let family: String
         let given: String
+        var alternate = ""
     }
 
     /// 中文按「姓;名」拆分，英文按「最后一段=姓，其余=名」拆分。
@@ -311,7 +318,9 @@ final class ContactExporter {
 
             let family = String(cjkCharacters.prefix(familyLength))
             let given = String(cjkCharacters.dropFirst(familyLength))
-            return NameParts(family: family, given: given)
+            let other = String(value.filter { !Self.isCJK($0) })
+                .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+            return NameParts(family: family, given: given, alternate: other)
         }
 
         let tokens = value
@@ -522,17 +531,24 @@ final class ContactExporter {
 
     // MARK: - 通讯录权限
 
+    static func canCreateContact(_ status: CNAuthorizationStatus) -> Bool {
+        #if compiler(>=6.0) && os(iOS)
+        if #available(iOS 18.0, *), status == .limited { return true }
+        #endif
+        return status == .authorized
+    }
+
     private func ensureContactsAccess(_ store: CNContactStore) async throws {
-        switch CNContactStore.authorizationStatus(for: .contacts) {
-        case .authorized:
-            return
+        let status = CNContactStore.authorizationStatus(for: .contacts)
+        if Self.canCreateContact(status) { return }
+        switch status {
         case .notDetermined:
             let granted = await withCheckedContinuation { continuation in
                 store.requestAccess(for: .contacts) { granted, _ in
                     continuation.resume(returning: granted)
                 }
             }
-            guard granted else {
+            guard granted || Self.canCreateContact(CNContactStore.authorizationStatus(for: .contacts)) else {
                 throw ContactExporterError.contactsPermissionDenied
             }
         default:
@@ -556,12 +572,4 @@ final class ContactExporter {
         formatter.timeZone = .current
         return formatter
     }()
-}
-
-// MARK: - 多值号码
-
-private extension ContactExporter {
-    func phoneValues(_ raw: String?) -> [String] {
-        splitValues(raw)
-    }
 }

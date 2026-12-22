@@ -64,8 +64,14 @@ final class CardCorrectionViewModel {
     /// 编辑模式异步加载图片时的 loading 状态，供 UI 展示占位进度。
     private(set) var isLoadingImages = false
 
-    let rawText: String
-    let confidence: Float
+    private(set) var rawText: String
+    private(set) var confidence: Float
+    private(set) var isRecognizing = false
+    private(set) var needsRecognition = false
+    private var recognitionID = UUID()
+    private var automaticFields = ParsedCardFields()
+    private var edited = Set<CardFormField>()
+    private var emailAlternatives: [String] = []
     private(set) var warnings: [String]
     private(set) var didDetectCardBoundary: Bool
     let source: CardSource
@@ -90,6 +96,8 @@ final class CardCorrectionViewModel {
 
         switch mode {
         case .create(let draft):
+            self.automaticFields = draft.parsed
+            self.emailAlternatives = draft.emailAlternatives
             self.values = draft.fields
             self.initialValues = draft.fields
             self.originalImage = draft.originalImage
@@ -116,7 +124,7 @@ final class CardCorrectionViewModel {
             // 首帧就展示 loading 占位，避免先闪一下「图片不可用」。
             self.isLoadingImages = true
 
-            self.rawText = ""
+            self.rawText = card.scanEvidence?.latest.rawText ?? ""
             self.confidence = 1
             self.warnings = []
             self.didDetectCardBoundary = card.processedImageFilename != nil
@@ -197,7 +205,7 @@ final class CardCorrectionViewModel {
     }
 
     var hasUnsavedChanges: Bool {
-        values != initialValues
+        values != initialValues || wasManuallyCorrected
     }
 
     var filledFieldCount: Int {
@@ -218,26 +226,25 @@ final class CardCorrectionViewModel {
         return .name
     }
 
-    /// 保存时使用的草稿：把手动校正图替换进 processedImage，其余字段保持原样。
+    /// 同时记录初次和最近一次成功的识别，最终人工字段单独写入实体。
     private var draftForSaving: ScanDraft {
         guard case .create(let draft) = mode else {
             preconditionFailure("仅新建模式会使用 draftForSaving")
         }
-        guard let manuallyCorrectedImage,
-              manuallyCorrectedImage !== draft.processedImage else {
-            return draft
-        }
+        let latest = RecognitionSnapshot(rawText: rawText, confidence: confidence, fields: automaticFields)
+        let evidence = ScanEvidence(initial: draft.evidence.initial, latest: latest, cropChanged: needsRecognition)
         return ScanDraft(
             id: draft.id,
             originalImage: draft.originalImage,
-            processedImage: manuallyCorrectedImage,
-            rawText: draft.rawText,
-            confidence: draft.confidence,
-            didDetectCardBoundary: true,
+            processedImage: manuallyCorrectedImage ?? draft.processedImage,
+            rawText: rawText,
+            confidence: confidence,
+            didDetectCardBoundary: didDetectCardBoundary,
             source: draft.source,
-            parsed: draft.parsed,
+            parsed: automaticFields,
             warnings: warnings,
-            createdAt: draft.createdAt
+            createdAt: draft.createdAt,
+            evidence: evidence
         )
     }
 
@@ -246,12 +253,56 @@ final class CardCorrectionViewModel {
     /// 应用手动四角校正的结果：只替换「校正图」，不改动 OCR 原文与已识别字段。
     /// 保存时会把这张图写入沙盒（见 `draftForSaving`）。
     func applyManualCorrection(_ image: UIImage) {
+        recognitionID = UUID()
+        isRecognizing = false
+        needsRecognition = true
         manuallyCorrectedImage = image
         wasManuallyCorrected = true
         didDetectCardBoundary = true
         // 手动校正后，「未检测到边缘」的提示不再成立。
         warnings.removeAll { $0.contains("未检测到清晰的名片边缘") }
         errorMessage = nil
+    }
+
+    func edit(_ field: CardFormField, text: String) {
+        edited.insert(field)
+        values[field] = text
+    }
+
+    /// 不把失败或过期的结果发布到表单。用户在等待过程中仍可修改字段。
+    func recognizeAgain(using pipeline: CardScanPipeline) async {
+        guard mode.isCreate, let image = displayImage,
+              !isRecognizing, !isSaving else { return }
+        let id = UUID()
+        recognitionID = id
+        isRecognizing = true
+        errorMessage = nil
+        defer { if id == recognitionID { isRecognizing = false } }
+        do {
+            let ocr = try await pipeline.recognize(image)
+            guard id == recognitionID, !Task.isCancelled else { return }
+            guard !ocr.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                errorMessage = "新图未识别到文字，已保留原字段。请调整边角或手动填写。"
+                return
+            }
+            let fields = pipeline.extract(ocr.rawText)
+            let old = CardFormValues(parsed: automaticFields)
+            let new = CardFormValues(parsed: fields)
+            for field in CardFormField.allCases {
+                if values[field] != old[field] { edited.insert(field) }
+                if !edited.contains(field) { values[field] = new[field] }
+            }
+            automaticFields = fields
+            emailAlternatives = ocr.emailAlternatives
+            rawText = ocr.rawText
+            confidence = ocr.meanConfidence
+            warnings = pipeline.reviewWarnings(ocr: ocr, fields: fields,
+                                               detected: didDetectCardBoundary)
+            needsRecognition = false
+        } catch {
+            guard id == recognitionID, !Task.isCancelled else { return }
+            errorMessage = "重新识别失败，已保留原字段。请重试或手动填写。"
+        }
     }
 
     /// 是否允许手动调整边角：只有「扫描新建」模式才有扫描流水线可用。
@@ -262,7 +313,7 @@ final class CardCorrectionViewModel {
     // MARK: - 保存
 
     func save(force: Bool = false) async -> BusinessCard? {
-        guard !isSaving else { return nil }
+        guard !isSaving, !isRecognizing else { return nil }
 
         if let error = values.validationError {
             errorMessage = error
@@ -304,8 +355,33 @@ final class CardCorrectionViewModel {
         }
     }
 
+    // 仅在单邮箱且未手改时允许直接采用备选。多邮箱保留完整列表供用户逐项核对。
+    var suggestedEmail: String? {
+        guard mode.isCreate, !isRecognizing, !needsRecognition, !isSaving,
+              !edited.contains(.email), emailAlternatives.count == 1,
+              ContactValues.emails(values.email).count <= 1 else { return nil }
+        return emailAlternatives.first
+    }
+
+    func acceptSuggestedEmail(_ candidate: String) {
+        guard suggestedEmail == candidate else { return }
+        edit(.email, text: candidate)
+    }
+
+    var canRestoreRecognition: Bool {
+        mode.isCreate && !needsRecognition && !isSaving && !isRecognizing
+            && !edited.isEmpty && !CardFormValues(parsed: automaticFields).isEmpty
+    }
+
+    func restoreRecognition() {
+        guard canRestoreRecognition else { return }
+        values = CardFormValues(parsed: automaticFields)
+        edited.removeAll()
+        errorMessage = nil
+    }
+
     func clear(_ field: CardFormField) {
-        values[field] = ""
+        edit(field, text: "")
     }
 
     func dismissDuplicateWarning() {

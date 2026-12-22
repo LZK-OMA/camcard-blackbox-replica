@@ -5,7 +5,7 @@
 //  ★ 项目核心：Human-in-the-Loop 人工校对页。
 //
 //  上半部分：原图 / 校正大图，可全屏查看与切换；
-//  下半部分：8 个核心字段的结构化编辑表单；
+//  下半部分：8 个核心字段和可选传真；
 //  保存前：姓名或公司至少一个非空；新建时重复名片二次确认；
 //  保存时：图片先落沙盒，再写 SwiftData，然后回到名片夹 / 关闭编辑页。
 //
@@ -45,6 +45,7 @@ struct CardCorrectionView: View {
     @State private var isShowingQuadEditor = false
     @State private var isPreparingQuadEditor = false
     @State private var isApplyingManualQuad = false
+    @State private var lastQuad: ManualCardQuad?
 
     // MARK: - 弹层模型
 
@@ -57,6 +58,7 @@ struct CardCorrectionView: View {
     private enum CorrectionAlert: String, Identifiable {
         case discard
         case duplicate
+        case restore
 
         var id: String { rawValue }
     }
@@ -86,6 +88,9 @@ struct CardCorrectionView: View {
 
                 if canManuallyAdjustCorners {
                     manualCornerEntry
+                    if let pipeline {
+                        recognitionControls(pipeline)
+                    }
                 }
 
                 if !viewModel.warnings.isEmpty {
@@ -94,6 +99,7 @@ struct CardCorrectionView: View {
 
                 metadataRow
                 fieldSection
+                    .disabled(viewModel.isSaving)
 
                 if !viewModel.rawText.isEmpty {
                     rawTextSection
@@ -122,6 +128,7 @@ struct CardCorrectionView: View {
                 Button("取消") {
                     attemptCancel()
                 }
+                .disabled(viewModel.isSaving)
                 .accessibilityLabel("取消校对")
             }
 
@@ -144,10 +151,19 @@ struct CardCorrectionView: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
+                .disabled(viewModel.isSaving)
                 .accessibilityLabel("更多操作")
             }
 
             ToolbarItemGroup(placement: .keyboard) {
+                if let field = focusedField, [CardFormField.mobile, .phone, .fax, .email].contains(field) {
+                    Button("分隔多项") {
+                        let current = viewModel.values[field].trimmingCharacters(in: .whitespaces)
+                        if !current.isEmpty && !current.hasSuffix("/") {
+                            viewModel.edit(field, text: current + " / ")
+                        }
+                    }
+                }
                 Spacer()
                 Button(focusedField == .address || focusedField == nil ? "完成" : "下一项") {
                     if let focusedField {
@@ -172,7 +188,7 @@ struct CardCorrectionView: View {
             if let quadEditorImage {
                 CardQuadEditorView(
                     image: quadEditorImage,
-                    initialQuad: initialQuad ?? .cardDefault,
+                    initialQuad: lastQuad ?? initialQuad ?? .cardDefault,
                     onConfirm: { quad in
                         applyManualQuad(quad)
                     },
@@ -186,6 +202,13 @@ struct CardCorrectionView: View {
         // 生效其中一个，会出现「点取消没反应 / 点保存没反应」的假冻结。
         .alert(item: $activeAlert) { kind in
             switch kind {
+            case .restore:
+                return Alert(
+                    title: Text("恢复最近一次识别结果？"),
+                    message: Text("将替换所有人工修改和清空的字段，图片保持不变。"),
+                    primaryButton: .destructive(Text("恢复")) { viewModel.restoreRecognition() },
+                    secondaryButton: .cancel(Text("取消"))
+                )
             case .discard:
                 return Alert(
                     title: Text("放弃修改？"),
@@ -223,6 +246,7 @@ struct CardCorrectionView: View {
 
             guard viewModel.mode.isCreate, viewModel.isLowConfidence else { return }
             try? await Task.sleep(for: .milliseconds(420))
+            guard !Task.isCancelled else { return }
             focusedField = viewModel.preferredFocusField
         }
     }
@@ -341,6 +365,41 @@ struct CardCorrectionView: View {
         pipeline != nil && viewModel.canManuallyAdjustCorners
     }
 
+    private func recognitionControls(_ pipeline: CardScanPipeline) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if viewModel.needsRecognition {
+                Label("校正图已更新，当前文字和置信度仍来自上一次识别。", systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
+            HStack {
+                Button {
+                    focusedField = nil
+                    Task { await viewModel.recognizeAgain(using: pipeline) }
+                } label: {
+                    if viewModel.isRecognizing {
+                        ProgressView("识别中")
+                    } else {
+                        Label("重新识别", systemImage: "text.viewfinder")
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(viewModel.isRecognizing || viewModel.isSaving || isApplyingManualQuad || isPreparingQuadEditor)
+                Text("保留手动修改和清空的字段")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if viewModel.canRestoreRecognition {
+                Button("恢复最近一次识别结果") {
+                    focusedField = nil
+                    activeAlert = .restore
+                }
+                .disabled(isApplyingManualQuad || isPreparingQuadEditor)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var manualCornerEntry: some View {
         Button {
             openQuadEditor()
@@ -356,7 +415,7 @@ struct CardCorrectionView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
 
-                    Text("自动校正不准？拖拽四角重新生成校正图")
+                    Text("拖动角点或边中点，完成后可重新识别")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -384,7 +443,7 @@ struct CardCorrectionView: View {
             )
         }
         .buttonStyle(.plain)
-        .disabled(isPreparingQuadEditor || isApplyingManualQuad)
+        .disabled(isPreparingQuadEditor || isApplyingManualQuad || viewModel.isSaving)
         .accessibilityLabel("手动调整名片边角")
     }
 
@@ -418,6 +477,7 @@ struct CardCorrectionView: View {
                 return
             }
 
+            lastQuad = quad
             viewModel.applyManualCorrection(outcome.processedImage)
             isShowingOriginal = false
             UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -428,8 +488,16 @@ struct CardCorrectionView: View {
 
     private var warningsBanner: some View {
         VStack(alignment: .leading, spacing: 7) {
+            if let candidate = viewModel.suggestedEmail {
+                Button("采用备选邮箱 \(candidate)") {
+                    viewModel.acceptSuggestedEmail(candidate)
+                }
+                .font(.footnote.weight(.medium))
+                .disabled(isApplyingManualQuad || isPreparingQuadEditor)
+            }
             ForEach(Array(viewModel.warnings.enumerated()), id: \.offset) { _, warning in
                 Label(warning, systemImage: "exclamationmark.triangle.fill")
+                    .textSelection(.enabled)
                     .font(.footnote)
                     .foregroundStyle(
                         viewModel.isLowConfidence
@@ -485,7 +553,7 @@ struct CardCorrectionView: View {
             )
 
             metadataChip(
-                text: "已填 \(viewModel.filledFieldCount) / 8",
+                text: "已填 \(viewModel.filledFieldCount) / \(CardFormField.allCases.count)",
                 systemImage: "square.and.pencil",
                 tint: .secondary
             )
@@ -528,7 +596,7 @@ struct CardCorrectionView: View {
                     field: field,
                     text: Binding(
                         get: { viewModel.values[field] },
-                        set: { viewModel.values[field] = $0 }
+                        set: { viewModel.edit(field, text: $0) }
                     ),
                     focusedField: $focusedField,
                     onSubmit: { focusNext(after: field) }
@@ -614,7 +682,7 @@ struct CardCorrectionView: View {
             }
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.roundedRectangle(radius: 14))
-            .disabled(viewModel.isSaving)
+            .disabled(viewModel.isSaving || viewModel.isRecognizing || isApplyingManualQuad || isPreparingQuadEditor)
         }
         .padding(.horizontal, 16)
         .padding(.top, 10)
@@ -670,6 +738,7 @@ struct CardCorrectionView: View {
     // MARK: - 保存 / 取消
 
     private func save() async {
+        guard !isApplyingManualQuad, !isPreparingQuadEditor else { return }
         guard let card = await viewModel.save() else { return }
 
         // 保存成功后立即收尾：不再插入任何等待 / 让出（避免页面停留在

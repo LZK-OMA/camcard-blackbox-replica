@@ -98,11 +98,14 @@ final class CardImageFileManager: @unchecked Sendable {
 
     private let fileManager: FileManager
     private let baseDirectoryOverride: URL?
+    private let removeDirectory: @Sendable (URL) throws -> Void
 
     /// - Parameters:
     ///   - fileManager: 便于测试注入。
     ///   - baseDirectory: 测试用根目录；生产环境传 nil，即使用 Documents。
-    init(fileManager: FileManager = .default, baseDirectory: URL? = nil) {
+    init(fileManager: FileManager = .default, baseDirectory: URL? = nil,
+         removeDirectory: (@Sendable (URL) throws -> Void)? = nil) {
+        self.removeDirectory = removeDirectory ?? { try fileManager.removeItem(at: $0) }
         self.fileManager = fileManager
         self.baseDirectoryOverride = baseDirectory
     }
@@ -287,14 +290,41 @@ final class CardImageFileManager: @unchecked Sendable {
         }
     }
 
-    /// 删除某张名片的整个图片目录（原图 + 校正图）。不存在时视为成功。
-    /// 注意：5 秒「撤销删除」场景应在撤销窗口结束后再调用，避免提前删图。
+    // 仅登记应用明确要求删除的 UUID。写入失败应在提交数据库删除前返回。
+    private func cleanupMarker(_ id: UUID) -> URL {
+        cardsDirectory.appendingPathComponent(".pending-" + id.uuidString)
+    }
+
+    func markForCleanup(_ id: UUID) throws {
+        guard fileManager.fileExists(atPath: cardDirectory(for: id).path) else { return }
+        try Data(id.uuidString.utf8).write(to: cleanupMarker(id), options: .atomic)
+    }
+
+    func unmarkCleanup(_ id: UUID) throws {
+        let url = cleanupMarker(id)
+        if fileManager.fileExists(atPath: url.path) { try fileManager.removeItem(at: url) }
+    }
+
+    func pendingCleanupIDs() throws -> [UUID] {
+        guard fileManager.fileExists(atPath: cardsDirectory.path) else { return [] }
+        return try fileManager.contentsOfDirectory(atPath: cardsDirectory.path).compactMap { name in
+            let prefix = ".pending-"
+            guard name.hasPrefix(prefix),
+                  let id = UUID(uuidString: String(name.dropFirst(prefix.count))),
+                  name == cleanupMarker(id).lastPathComponent else { return nil }
+            let url = cleanupMarker(id)
+            guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true,
+                  try Data(contentsOf: url) == Data(id.uuidString.utf8) else { return nil }
+            return id
+        }
+    }
+
     func deleteImages(for cardID: UUID) throws {
         let directory = cardDirectory(for: cardID)
         guard fileManager.fileExists(atPath: directory.path) else { return }
 
         do {
-            try fileManager.removeItem(at: directory)
+            try removeDirectory(directory)
         } catch {
             throw CardImageFileManagerError.deleteFailed(error)
         }

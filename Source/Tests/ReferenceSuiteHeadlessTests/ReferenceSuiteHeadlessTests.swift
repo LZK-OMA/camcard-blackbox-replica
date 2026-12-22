@@ -21,6 +21,7 @@
 
 import XCTest
 import SwiftData
+import Contacts
 import UIKit
 
 @testable import CamCardAppCore
@@ -232,8 +233,9 @@ final class ReferenceSuiteHeadlessTests: XCTestCase {
         XCTAssertEqual(parsed.mobile, tc04.ground_truth.mobile, "手机号应归入 mobile")
         XCTAssertEqual(parsed.phone, tc04.ground_truth.phone, "座机应归入 phone")
 
-        // 传真不得混入手机 / 座机（当前结果模型不含 fax 字段，要求不回填到 phone/mobile）。
+        // 传真单独保留，且不得混入手机 / 座机。
         let fax = try XCTUnwrap(tc04.ground_truth.fax)
+        XCTAssertEqual(parsed.fax, fax)
         let faxDigits = fax.filter(\.isNumber)
         XCTAssertFalse((parsed.phone ?? "").contains(faxDigits), "❌ T10：传真混入了办公电话")
         XCTAssertFalse((parsed.mobile ?? "").contains(faxDigits), "❌ T10：传真混入了手机")
@@ -277,6 +279,303 @@ final class ReferenceSuiteHeadlessTests: XCTestCase {
         XCTAssertFalse(saved.originalImageFilename.isEmpty)
         let imageURL = try XCTUnwrap(store.imageFileManager.imageURL(for: saved.originalImageFilename))
         XCTAssertTrue(FileManager.default.fileExists(atPath: imageURL.path), "保存后原图应已落盘")
+    }
+
+    // MARK: - 期末反馈回归
+
+    private func draft(_ raw: String) -> ScanDraft {
+        ScanDraft(originalImage: makePackageTestImage(),
+                  processedImage: makePackageTestImage(width: 900, height: 560),
+                  rawText: raw, confidence: 0.9, didDetectCardBoundary: true,
+                  source: .photoLibrary, parsed: CardFieldParserBridge.parse(raw))
+    }
+
+    func testContactBoundariesAndVCardRoundTrip() async throws {
+        let tc08 = try sample("TC08", in: loadGroundTruth())
+        let scan = draft(tc08.raw_text)
+        var values = scan.fields
+        XCTAssertNil(scan.parsed.fax)
+        values.mobile = "13300001212/13800001313"
+        values.email = "one@example.com / two@example.com"
+        let card = try await store.createCard(from: scan, values: values)
+        let repo = CardRepository(context: container.mainContext, imageFileManager: imageManager)
+        for token in ["13300001212", "13800001313", "138-0000-1313", "two@example.com"] {
+            XCTAssertEqual(try repo.search(token).map(\.id), [card.id])
+        }
+        XCTAssertTrue(try repo.search("121213800").isEmpty)
+        XCTAssertTrue(try repo.search("苏晚 121213800").isEmpty)
+        XCTAssertFalse(card.searchIndex.contains("121213800"))
+        XCTAssertTrue(store.hasPotentialDuplicate(for: CardFormValues(mobile: "13800001313")))
+        for separator in ["/", " / ", "，", ";"] {
+            card.mobile = "13300001212" + separator + "13800001313"
+            let vcf = ContactExporter().vCard(for: card)
+            XCTAssertEqual(vcf.components(separatedBy: "TEL;TYPE=CELL:").count - 1, 2)
+            let contacts = try CNContactVCardSerialization.contacts(with: Data(vcf.utf8))
+            let contact = try XCTUnwrap(contacts.first)
+            let phones = contact.phoneNumbers.map { BusinessCard.digitsOnly($0.value.stringValue) }
+            XCTAssertEqual(Set(phones), Set(["13300001212", "13800001313", "01000001414"]))
+            XCTAssertEqual(contact.emailAddresses.count, 2)
+        }
+    }
+
+    func testRecropProtectsManualEditsAndKeepsEvidence() async throws {
+        let scan = draft("Original Studio\nMobile 13800000000\nold@example.com")
+        let model = CardCorrectionViewModel(mode: .create(scan), store: store)
+        model.edit(.name, text: "用户姓名")
+        model.clear(.email)
+        model.applyManualCorrection(makePackageTestImage())
+        XCTAssertTrue(model.needsRecognition)
+        await model.recognizeAgain(using: makeMockPipeline(detected: true, failingOCR: true))
+        XCTAssertEqual(model.rawText, scan.rawText)
+        XCTAssertTrue(model.needsRecognition)
+        XCTAssertNotNil(model.errorMessage)
+        await model.recognizeAgain(using: makeMockPipeline(detected: true))
+        XCTAssertFalse(model.needsRecognition)
+        XCTAssertEqual(model.values.name, "用户姓名")
+        XCTAssertTrue(model.values.email.isEmpty)
+        XCTAssertEqual(model.values.mobile, "13800001234")
+        let result = await model.save()
+        let saved = try XCTUnwrap(result)
+        XCTAssertNil(saved.email)
+        let evidence = try XCTUnwrap(saved.scanEvidence)
+        XCTAssertEqual(evidence.initial.rawText, scan.rawText)
+        XCTAssertEqual(evidence.latest.fields.email, "chen.yizhou@example.com")
+        XCTAssertFalse(evidence.cropChanged)
+    }
+
+    func testFragmentWarningEvenWithHighMeanConfidence() {
+        let lines = ["明", "顾执", "W", "道", "清"].map {
+            OCRTextLine(text: $0, confidence: 0.88, boundingBox: .zero)
+        }
+        let ocr = OCRResult(lines: lines, meanConfidence: 0.88)
+        let pipeline = makeMockPipeline(detected: true)
+        let warnings = pipeline.reviewWarnings(ocr: ocr, fields: pipeline.extract(ocr.rawText), detected: true)
+        XCTAssertTrue(warnings.contains { $0.contains("零散") })
+    }
+
+    func testDiskReopenAfterFaxEditAndDeleteByID() async throws {
+        let url = tempRoot.appendingPathComponent("isolated.store")
+        @MainActor func diskStore() throws -> CardStore {
+            let database = try CardRepository.makePersistentContainer(storeURL: url)
+            let repo = CardRepository(context: database.mainContext, imageFileManager: imageManager)
+            return CardStore(repository: repo, imageFileManager: imageManager)
+        }
+        let id: UUID
+        do {
+            let db = try diskStore()
+            let scan = draft(try sample("TC04", in: loadGroundTruth()).raw_text)
+            let card = try await db.createCard(from: scan, values: scan.fields)
+            id = card.id
+            var edited = CardFormValues(card: card)
+            XCTAssertEqual(edited.fax, "01000007777")
+            edited.fax = "01000007778"
+            edited.name = "校对后"
+            try db.updateCard(card, with: edited)
+            try db.addTag("供应商", to: card)
+            try db.updateNotes("已确认", for: card)
+        }
+        let reopened = try diskStore()
+        let card = try XCTUnwrap(reopened.cards.first)
+        XCTAssertEqual(card.id, id)
+        XCTAssertEqual(card.name, "校对后")
+        XCTAssertEqual(card.tags, ["供应商"])
+        XCTAssertEqual(card.notes, "已确认")
+        XCTAssertEqual(card.scanEvidence?.initial.fields.fax, "01000007777")
+        XCTAssertEqual(card.fax, "01000007778")
+        XCTAssertEqual(card.mobile, "13600005555")
+        XCTAssertEqual(card.phone, "01000006666")
+        XCTAssertTrue(ContactExporter().vCard(for: card).contains("TEL;TYPE=WORK,FAX:01000007778"))
+        let original = card.originalImageFilename
+        let processed = try XCTUnwrap(card.processedImageFilename)
+        XCTAssertNotNil(imageManager.loadImage(named: original))
+        XCTAssertNotNil(imageManager.loadImage(named: processed))
+        let list = CardListViewModel(store: reopened)
+        XCTAssertTrue(list.openDetail(cardID: id))
+        list.route.removeAll()
+        list.deleteAfterDismissal(id: id)
+        XCTAssertNil(list.deletionError)
+        XCTAssertTrue(list.rows.isEmpty)
+        XCTAssertFalse(imageManager.fileExists(named: original))
+        XCTAssertFalse(imageManager.fileExists(named: processed))
+        XCTAssertTrue(try diskStore().cards.isEmpty)
+    }
+
+    // MARK: - R9–R15 二轮回归
+
+    func testPhotoAndSessionRejectOldCallbacksIndependently() {
+        var picker = ScanRequestGate()
+        var camera = ScanRequestGate()
+        let first = picker.current
+        let started = camera.current
+        let second = picker.advance()
+        XCTAssertFalse(picker.accepts(first))
+        XCTAssertTrue(camera.accepts(started))
+        let resumed = camera.advance()
+        XCTAssertTrue(picker.accepts(second))
+        XCTAssertFalse(camera.accepts(started))
+        XCTAssertTrue(camera.accepts(resumed))
+        picker.advance()
+        XCTAssertFalse(picker.accepts(second))
+    }
+
+    func testRetryOnlyCleansRegisteredUnreferencedImages() async throws {
+        let failing = CardImageFileManager(baseDirectory: tempRoot) { _ in
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        let repo = CardRepository(context: container.mainContext, imageFileManager: failing)
+        let db = CardStore(repository: repo, imageFileManager: failing)
+        let scan = draft("Original Studio\nMobile 13800000000")
+        let first = try await db.createCard(from: scan, values: CardFormValues(name: "待删除"))
+        let second = try await db.createCard(from: scan, values: CardFormValues(name: "保留"))
+        let id = first.id
+        let path = first.originalImageFilename
+        let keep = second.originalImageFilename
+        let untracked = try imageManager.saveOriginal(makePackageTestImage(), cardID: UUID())
+        try db.delete(id: id)
+        XCTAssertNotNil(db.cleanupWarning)
+        XCTAssertNil(try repo.fetch(id: id))
+        XCTAssertTrue(imageManager.fileExists(named: path))
+        XCTAssertTrue(try imageManager.pendingCleanupIDs().contains(id))
+        // 模拟写完标记后进程退出、数据库仍有名片的情况。
+        try imageManager.markForCleanup(second.id)
+        let recovered = CardRepository(context: container.mainContext, imageFileManager: imageManager)
+        let fallback = CardStore(repository: recovered, imageFileManager: imageManager, canRetryCleanup: false)
+        fallback.retryImageCleanup()
+        XCTAssertTrue(imageManager.fileExists(named: path))
+        try recovered.retryImageCleanup()
+        XCTAssertFalse(imageManager.fileExists(named: path))
+        XCTAssertTrue(imageManager.fileExists(named: keep))
+        XCTAssertTrue(imageManager.fileExists(named: untracked))
+        XCTAssertTrue(try imageManager.pendingCleanupIDs().isEmpty)
+        try recovered.retryImageCleanup()
+    }
+
+    func testFilteredSaveRevealsNewCardAndCancelPreservesFilters() async throws {
+        let scan = draft("Original Studio")
+        let existing = try await store.createCard(from: scan, values: CardFormValues(name: "张三"))
+        try store.addTag("客户", to: existing)
+        let list = CardListViewModel(store: store)
+        list.query = "张三"
+        list.toggleTag("客户")
+        list.selectSort(.nameAsc)
+        list.presentScanner(startsWithPhotoPicker: false)
+        list.dismissScanner()
+        list.scannerDidDismiss()
+        XCTAssertEqual(list.query, "张三")
+        XCTAssertTrue(list.isTagSelected("客户"))
+        let saved = try await store.createCard(from: scan, values: CardFormValues(name: "李四"))
+        list.revealSavedCard(id: saved.id)
+        XCTAssertFalse(list.isFiltering)
+        XCTAssertEqual(list.sort, .nameAsc)
+        XCTAssertTrue(list.rows.contains { $0.id == saved.id })
+        XCTAssertEqual(list.savedCardID, saved.id)
+        list.didRevealCard(saved.id)
+        XCTAssertNil(list.savedCardID)
+    }
+
+    func testContactPermissionsAndBilingualExport() throws {
+        XCTAssertTrue(ContactExporter.canCreateContact(.authorized))
+        XCTAssertFalse(ContactExporter.canCreateContact(.denied))
+        XCTAssertFalse(ContactExporter.canCreateContact(.restricted))
+        XCTAssertFalse(ContactExporter.canCreateContact(.notDetermined))
+        #if compiler(>=6.0) && os(iOS)
+        if #available(iOS 18.0, *) {
+            XCTAssertTrue(ContactExporter.canCreateContact(.limited))
+        }
+        #endif
+        let card = BusinessCard(name: "周慕青 Zhou Muqing", originalImageFilename: "test.heic")
+        let exporter = ContactExporter()
+        let contact = exporter.makeContact(for: card)
+        XCTAssertEqual(contact.familyName, "周")
+        XCTAssertEqual(contact.givenName, "慕青")
+        XCTAssertEqual(contact.nickname, "Zhou Muqing")
+        let vcf = exporter.vCard(for: card)
+        XCTAssertTrue(vcf.contains("FN:周慕青 Zhou Muqing"))
+        XCTAssertTrue(vcf.contains("NICKNAME:Zhou Muqing"))
+        card.name = "Daniel Okafor"
+        XCTAssertTrue(exporter.makeContact(for: card).nickname.isEmpty)
+        XCTAssertFalse(exporter.vCard(for: card).contains("NICKNAME:"))
+    }
+
+    func testClearAllAndExplicitRestoreOfLatestRecognition() async throws {
+        let model = CardCorrectionViewModel(mode: .create(draft("Old Studio\nold@example.com")), store: store)
+        for field in CardFormField.allCases { model.clear(field) }
+        model.applyManualCorrection(makePackageTestImage())
+        model.restoreRecognition()
+        XCTAssertTrue(model.values.isEmpty)
+        await model.recognizeAgain(using: makeMockPipeline(detected: true))
+        XCTAssertTrue(model.values.isEmpty)
+        XCTAssertTrue(model.canRestoreRecognition)
+        model.restoreRecognition()
+        XCTAssertEqual(model.values.email, "chen.yizhou@example.com")
+        XCTAssertFalse(model.canRestoreRecognition)
+        model.clear(.email)
+        await model.recognizeAgain(using: makeMockPipeline(detected: true))
+        XCTAssertTrue(model.values.email.isEmpty)
+    }
+
+    func testLateOCRDoesNotOverwriteSecondCrop() async {
+        let scan = draft("Old Studio")
+        let model = CardCorrectionViewModel(mode: .create(scan), store: store)
+        let slow = DelayedRecognition()
+        let task = Task { @MainActor in
+            await model.recognizeAgain(using: CardScanPipeline(recognizer: slow))
+        }
+        await slow.waitForStart()
+        model.applyManualCorrection(makePackageTestImage())
+        await model.recognizeAgain(using: makeMockPipeline(detected: true))
+        let currentText = model.rawText
+        await slow.finish()
+        await task.value
+        XCTAssertEqual(model.rawText, currentText)
+        XCTAssertEqual(model.values.mobile, "13800001234")
+        XCTAssertFalse(model.needsRecognition)
+        XCTAssertFalse(model.isRecognizing)
+    }
+
+    func testAlternateEmailRequiresExplicitChoiceAndProtectsManualInput() {
+        let raw = "Old Studio\nIuojianguo@example.cn"
+        let candidate = "luo.jianguo@example.cn"
+        let scan = ScanDraft(originalImage: makePackageTestImage(), processedImage: nil,
+                             rawText: raw, confidence: 0.94, didDetectCardBoundary: false,
+                             source: .photoLibrary, parsed: CardFieldParserBridge.parse(raw),
+                             emailAlternatives: [candidate])
+        let model = CardCorrectionViewModel(mode: .create(scan), store: store)
+        XCTAssertEqual(model.suggestedEmail, candidate)
+        XCTAssertEqual(model.values.email, "iuojianguo@example.cn")
+        model.acceptSuggestedEmail(candidate)
+        XCTAssertEqual(model.values.email, candidate)
+        XCTAssertEqual(model.rawText, raw)
+        model.clear(.email)
+        model.acceptSuggestedEmail(candidate)
+        XCTAssertTrue(model.values.email.isEmpty)
+        model.restoreRecognition()
+        model.applyManualCorrection(makePackageTestImage())
+        XCTAssertNil(model.suggestedEmail)
+    }
+
+    func testOCRRankingAndEmailDisagreement() {
+        func result(_ texts: [String], _ confidence: Float) -> OCRResult {
+            let lines = texts.map { OCRTextLine(text: $0, confidence: confidence, boundingBox: .zero) }
+            return OCRResult(lines: lines, meanConfidence: confidence)
+        }
+        let broken = result(["明", "顾执", "W", "道", "清"], 0.95)
+        let full = result(["明道律师事务所", "顾清和", "M 13500008888"], 0.83)
+        XCTAssertTrue(OCRSelection.needsRetry(broken))
+        XCTAssertGreaterThan(OCRSelection.score(full), OCRSelection.score(broken))
+        XCTAssertFalse(OCRSelection.needsRetry(full))
+        for (raw, other) in [("Iuojianguo@example.cn", "luo.jianguo@example.cn"),
+                             ("shao.huajjin@example.com", "shao.huaijin@example.com")] {
+            var read = result([raw], 0.92)
+            read.emailAlternatives = OCRSelection.alternateEmails(original: raw, reread: other)
+            let pipeline = CardScanPipeline()
+            let fields = pipeline.extract(read.rawText)
+            XCTAssertEqual(fields.email, raw.lowercased())
+            XCTAssertEqual(read.emailAlternatives, [other])
+            let warnings = pipeline.reviewWarnings(ocr: read, fields: fields, detected: true)
+            XCTAssertTrue(warnings.contains { $0.contains(other) })
+            XCTAssertTrue(OCRSelection.alternateEmails(original: raw, reread: raw).isEmpty)
+        }
     }
 
     // MARK: - T19 vCard 导出字段映射
@@ -378,4 +677,29 @@ private struct GroundTruthFields: Decodable {
     let email: String?
     let website: String?
     let address: String?
+}
+
+private actor DelayedRecognition: CardTextRecognizing {
+    private var pending: CheckedContinuation<OCRResult, Never>?
+    private var started: CheckedContinuation<Void, Never>?
+
+    func recognizeText(in image: UIImage) async throws -> OCRResult {
+        await withCheckedContinuation { continuation in
+            pending = continuation
+            started?.resume()
+            started = nil
+        }
+    }
+
+    func waitForStart() async {
+        if pending != nil { return }
+        await withCheckedContinuation { started = $0 }
+    }
+
+    func finish() {
+        pending?.resume(returning: OCRResult(lines: [
+            OCRTextLine(text: "Late Studio", confidence: 1, boundingBox: .zero)
+        ], meanConfidence: 1))
+        pending = nil
+    }
 }

@@ -32,6 +32,36 @@ enum CardSort: String, CaseIterable, Hashable, Sendable {
 
 // MARK: - 实体
 
+/// 保持旧字符串存储格式。电话号码、邮箱与 URL 的分隔规则不能混用。
+enum ContactValues {
+    static func phones(_ raw: String?) -> [String] {
+        parts(raw, separators: "/／,，;；、\n\r")
+    }
+
+    static func emails(_ raw: String?) -> [String] {
+        // 仅当斜线两侧分别是邮箱时才拆分，保留 user/team@example.com。
+        let normalized = raw?.replacingOccurrences(
+            of: #"(@[^\s/／,，;；]+)\s*[/／]\s*(?=[^@\s,，;；]+@)"#,
+            with: "$1;", options: .regularExpression
+        )
+        return parts(normalized, separators: ",，;；、\n\r").map { part in
+            // 键盘点击分隔后未继续输入时，不把末尾分隔符写入邮箱。
+            if part.hasSuffix(" /") { return String(part.dropLast(2)) }
+            return part
+        }
+    }
+
+    private static func parts(_ raw: String?, separators: String) -> [String] {
+        (raw ?? "").components(separatedBy: CharacterSet(charactersIn: separators))
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
+    static func joined(_ values: [String]) -> String? {
+        values.isEmpty ? nil : values.joined(separator: " / ")
+    }
+}
+
 /// 名片实体。
 ///
 /// `originalImageFilename` / `processedImageFilename` 只保存相对路径，
@@ -82,6 +112,14 @@ final class BusinessCard {
 
     /// 派生检索串，由 `rebuildSearchIndex()` 重建，不直接由 UI 写入。
     var searchIndex: String
+
+    /// 旧记录允许为空。编辑最终联系人时不改写识别依据。
+    var scanEvidenceData: Data?
+
+    var scanEvidence: ScanEvidence? {
+        guard let scanEvidenceData else { return nil }
+        return try? JSONDecoder().decode(ScanEvidence.self, from: scanEvidenceData)
+    }
 
     // MARK: - 常量
 
@@ -167,10 +205,10 @@ final class BusinessCard {
         name = Self.cleaned(name)
         company = Self.cleaned(company)
         jobTitle = Self.cleaned(jobTitle)
-        mobile = Self.cleaned(mobile)
-        phone = Self.cleaned(phone)
-        fax = Self.cleaned(fax)
-        email = Self.cleaned(email)?.lowercased()
+        mobile = ContactValues.joined(ContactValues.phones(mobile))
+        phone = ContactValues.joined(ContactValues.phones(phone))
+        fax = ContactValues.joined(ContactValues.phones(fax))
+        email = ContactValues.joined(ContactValues.emails(email))?.lowercased()
         website = Self.normalizedWebsite(website)
         address = Self.cleaned(address)
         notes = Self.cleaned(notes)
@@ -257,7 +295,7 @@ final class BusinessCard {
         append(address)
 
         // 号码额外保存纯数字形式，便于忽略空格、括号、连字符后检索。
-        for value in [mobile, phone, fax].compactMap({ $0 }) {
+        for value in [mobile, phone, fax].flatMap(ContactValues.phones) {
             let digits = Self.digitsOnly(value)
             if !digits.isEmpty {
                 components.append(digits)

@@ -37,12 +37,27 @@ final class CameraCaptureViewModel {
     // MARK: - 依赖
 
     private let service: CameraCaptureService
+    @ObservationIgnored private var lifecycle = ScanRequestGate()
     @ObservationIgnored private var isPreparing = false
     @ObservationIgnored private var isStartingSession = false
 
     init(service: CameraCaptureService = CameraCaptureService()) {
         self.service = service
     }
+
+    // 仅供 Debug 模拟器 UI 测试，默认仍显示真实的无相机降级页。
+    #if DEBUG && targetEnvironment(simulator)
+    private let cameraScenario = ProcessInfo.processInfo.environment["CAMCARD_TEST_CAMERA"]
+    private var injectedFailure = false
+    var usesTestImage: Bool { cameraScenario == "photo" || cameraScenario == "failOnce" }
+
+    private func prepareTestCamera() -> Bool {
+        guard usesTestImage || cameraScenario == "denied" else { return false }
+        permission = usesTestImage ? .authorized : .denied
+        isSessionRunning = usesTestImage
+        return true
+    }
+    #endif
 
     // MARK: - 派生状态
 
@@ -91,16 +106,20 @@ final class CameraCaptureViewModel {
 
     /// 首次进入相机页时调用：检查硬件、申请权限并启动会话。
     func prepare() async {
-        guard !isPreparing else { return }
+        guard !isPreparing, !Task.isCancelled else { return }
         guard capturedImage == nil else { return }
+        #if DEBUG && targetEnvironment(simulator)
+        if prepareTestCamera() { return }
+        #endif
         guard CameraCaptureService.hasCameraDevice else {
             permission = .unavailable
             return
         }
         if permission == .authorized, isSessionRunning { return }
 
+        let request = lifecycle.current
         isPreparing = true
-        defer { isPreparing = false }
+        defer { if lifecycle.accepts(request) { isPreparing = false } }
 
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized:
@@ -110,7 +129,7 @@ final class CameraCaptureViewModel {
         case .notDetermined:
             permission = .requesting
             let granted = await requestCameraAccess()
-            guard !Task.isCancelled else { return }
+            guard lifecycle.accepts(request), !Task.isCancelled else { return }
 
             if granted {
                 permission = .authorized
@@ -129,30 +148,19 @@ final class CameraCaptureViewModel {
 
     /// 从系统设置返回、App 回到前台时调用。相机已授权则自动恢复预览。
     func refreshPermission() async {
-        guard capturedImage == nil else { return }
-        guard CameraCaptureService.hasCameraDevice else {
-            permission = .unavailable
-            return
+        guard capturedImage == nil, !Task.isCancelled else { return }
+        if AVCaptureDevice.authorizationStatus(for: .video) != .authorized, isSessionRunning {
+            stop()
         }
-
-        switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .authorized:
-            permission = .authorized
-            await startSession()
-
-        case .denied, .restricted:
-            permission = .denied
-
-        case .notDetermined:
-            await prepare()
-
-        @unknown default:
-            permission = .denied
-        }
+        await prepare()
     }
 
     /// 停止会话。View 消失、进入后台或拍完进入确认状态时调用。
     func stop() {
+        lifecycle.advance()
+        isPreparing = false
+        isStartingSession = false
+        isCapturing = false
         service.stop()
         isSessionRunning = false
     }
@@ -162,11 +170,13 @@ final class CameraCaptureViewModel {
             return
         }
 
+        let request = lifecycle.current
         isStartingSession = true
-        defer { isStartingSession = false }
+        defer { if lifecycle.accepts(request) { isStartingSession = false } }
 
         do {
             try await service.start()
+            guard lifecycle.accepts(request) else { return }
 
             guard !Task.isCancelled else {
                 service.stop()
@@ -174,9 +184,8 @@ final class CameraCaptureViewModel {
             }
             isSessionRunning = true
             errorMessage = nil
-        } catch CameraCaptureError.noCamera {
-            permission = .unavailable
         } catch {
+            guard lifecycle.accepts(request), !Task.isCancelled else { return }
             permission = .unavailable
             errorMessage = error.localizedDescription
         }
@@ -200,20 +209,38 @@ final class CameraCaptureViewModel {
             return
         }
 
+        let request = lifecycle.current
         isCapturing = true
-        defer { isCapturing = false }
+        defer { if lifecycle.accepts(request) { isCapturing = false } }
 
         do {
+            #if DEBUG && targetEnvironment(simulator)
+            if usesTestImage {
+                if cameraScenario == "failOnce", !injectedFailure {
+                    injectedFailure = true
+                    throw CameraCaptureError.photoDataUnavailable
+                }
+                capturedImage = SampleCardFactory.makeCapture().photo
+                capturedSource = .camera
+                stop()
+                return
+            }
+            #endif
             let image = try await service.capturePhoto(flashMode: effectiveFlashMode)
+            guard lifecycle.accepts(request), isSessionRunning, !Task.isCancelled, capturedImage == nil else { return }
             capturedImage = image
             capturedSource = .camera
             stop()
-        } catch let error as CameraCaptureError {
-            if case .noCamera = error {
-                permission = .unavailable
-            }
-            errorMessage = error.localizedDescription
         } catch {
+            guard lifecycle.accepts(request), !Task.isCancelled else { return }
+            if let failure = error as? CameraCaptureError {
+                switch failure {
+                case .noCamera, .sessionNotRunning:
+                    stop()
+                    permission = .unavailable
+                default: break
+                }
+            }
             errorMessage = error.localizedDescription
         }
     }
@@ -229,7 +256,8 @@ final class CameraCaptureViewModel {
     func retake() {
         capturedImage = nil
         capturedSource = .camera
-        Task { await prepare() }
+        let request = lifecycle.current
+        Task { if lifecycle.accepts(request) { await prepare() } }
     }
 
     /// 用户点击「使用照片」。返回图片与来源，交由扫描流程继续 OCR。

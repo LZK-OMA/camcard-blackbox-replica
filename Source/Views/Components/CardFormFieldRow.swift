@@ -101,7 +101,7 @@ struct CardFormFieldRow: View {
 
     private var keyboardType: UIKeyboardType {
         switch field {
-        case .mobile, .phone:
+        case .mobile, .phone, .fax:
             return .phonePad
         case .email:
             return .emailAddress
@@ -117,7 +117,7 @@ struct CardFormFieldRow: View {
         case .name: return .name
         case .company: return .organizationName
         case .jobTitle: return .jobTitle
-        case .mobile, .phone: return .telephoneNumber
+        case .mobile, .phone, .fax: return .telephoneNumber
         case .email: return .emailAddress
         case .website: return .URL
         case .address: return .fullStreetAddress
@@ -135,7 +135,7 @@ struct CardFormFieldRow: View {
 
     private var disablesAutocorrection: Bool {
         switch field {
-        case .email, .website, .mobile, .phone:
+        case .email, .website, .mobile, .phone, .fax:
             return true
         default:
             return false

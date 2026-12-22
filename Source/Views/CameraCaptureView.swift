@@ -36,7 +36,10 @@ struct CameraCaptureView: View {
     @State private var pickerItem: PhotosPickerItem?
     @State private var isPhotoPickerPresented = false
     @State private var didAutoPresentPicker = false
-    @State private var isLoadingPickedImage = false
+    @State private var pickerRequest = ScanRequestGate()
+    @State private var pickerTask: Task<Void, Never>?
+    @State private var resumeTask: Task<Void, Never>?
+    private var isLoadingPickedImage: Bool { pickerTask != nil }
     @State private var isShowingHelp = false
     @State private var shouldResumeCameraAfterPicker = false
     @State private var isViewVisible = true
@@ -59,7 +62,16 @@ struct CameraCaptureView: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            content
+            content.disabled(isLoadingPickedImage)
+            if isLoadingPickedImage {
+                Color.black.opacity(0.55).ignoresSafeArea()
+                VStack(spacing: 14) {
+                    ProgressView("正在读取照片…").tint(.white)
+                    Button("取消读取") { cancelImageLoad(resume: true) }
+                        .buttonStyle(.bordered)
+                }
+                .foregroundStyle(.white)
+            }
         }
         .statusBarHidden(true)
         .photosPicker(
@@ -69,7 +81,7 @@ struct CameraCaptureView: View {
             preferredItemEncoding: .compatible
         )
         .onChange(of: pickerItem) { _, newValue in
-            guard let newValue else { return }
+            guard let newValue, isViewVisible else { return }
             pickerItem = nil
             loadPickedImage(newValue)
         }
@@ -82,11 +94,10 @@ struct CameraCaptureView: View {
             case .active:
                 // 系统相册仍在展示时不抢跑相机；关闭相册后由
                 // scheduleCameraResumeAfterPickerDismiss() 决定是否恢复。
-                guard !isPhotoPickerPresented else { break }
-                Task { @MainActor in
-                    await viewModel.refreshPermission()
-                }
+                guard !startsWithPhotoPicker || viewModel.permission != .idle else { break }
+                resumeIfNeeded()
             case .background, .inactive:
+                resumeTask?.cancel()
                 viewModel.stop()
             @unknown default:
                 break
@@ -100,7 +111,8 @@ struct CameraCaptureView: View {
                 // 会被 UIKit 丢弃，而 @State 已变成 true，导致之后所有「从相册导入」
                 // 点击都无效（状态没有再次变化）。这里等转场稳定后再弹。
                 try? await Task.sleep(for: .milliseconds(650))
-                guard !Task.isCancelled, isViewVisible else { return }
+                guard !Task.isCancelled, isViewVisible, !isLoadingPickedImage,
+                      viewModel.capturedImage == nil else { return }
                 shouldResumeCameraAfterPicker = false
                 if !isPhotoPickerPresented {
                     isPhotoPickerPresented = true
@@ -114,6 +126,8 @@ struct CameraCaptureView: View {
         }
         .onDisappear {
             isViewVisible = false
+            resumeTask?.cancel()
+            cancelImageLoad(resume: false)
             // 页面销毁时复位相册弹层状态，避免标志残留 true 让下次进入的
             // 「从相册导入」变成死按钮。
             isPhotoPickerPresented = false
@@ -164,8 +178,19 @@ struct CameraCaptureView: View {
 
     private var cameraView: some View {
         ZStack {
+            #if DEBUG && targetEnvironment(simulator)
+            if viewModel.usesTestImage {
+                Image(uiImage: SampleCardFactory.previewCardImage)
+                    .resizable()
+                    .scaledToFit()
+                    .padding()
+            } else {
+                CameraPreview(session: viewModel.cameraSession).ignoresSafeArea()
+            }
+            #else
             CameraPreview(session: viewModel.cameraSession)
                 .ignoresSafeArea()
+            #endif
 
             scrims
 
@@ -180,6 +205,11 @@ struct CameraCaptureView: View {
 
                 cardGuide
 
+                #if DEBUG && targetEnvironment(simulator)
+                if viewModel.usesTestImage {
+                    Text("模拟器测试图 · 未使用摄像头").foregroundStyle(.white)
+                }
+                #endif
                 Text("将名片放入框内，保持光线均匀")
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(.white.opacity(0.72))
@@ -687,65 +717,74 @@ struct CameraCaptureView: View {
 
     // MARK: - 相册
 
+    private func cancelImageLoad(resume: Bool) {
+        pickerRequest.advance()
+        pickerTask?.cancel()
+        pickerTask = nil
+        if resume, viewModel.permission == .authorized { resumeIfNeeded() }
+    }
+
     private func loadPickedImage(_ item: PhotosPickerItem) {
-        isLoadingPickedImage = true
-
-        Task { @MainActor in
-            defer { isLoadingPickedImage = false }
-
+        cancelImageLoad(resume: false)
+        resumeTask?.cancel()
+        viewModel.stop()
+        let request = pickerRequest.current
+        pickerTask = Task { @MainActor in
+            defer {
+                if pickerRequest.accepts(request) {
+                    pickerTask = nil
+                    if viewModel.capturedImage == nil, viewModel.permission == .authorized {
+                        resumeIfNeeded()
+                    }
+                }
+            }
             do {
-                guard let data = try await item.loadTransferable(type: Data.self) else {
+                let data = try await item.loadTransferable(type: Data.self)
+                guard pickerRequest.accepts(request), !Task.isCancelled, isViewVisible else { return }
+                guard let data else {
                     viewModel.reportImageLoadFailure("所选图片无法读取，请换一张试试")
                     return
                 }
-
-                // 相册原图可能有数千万像素，解码放到后台，避免卡住取景页。
                 let decoded = await Task.detached(priority: .userInitiated) {
                     UIImage(data: data)
                 }.value
-
-                guard !Task.isCancelled, isViewVisible else { return }
+                guard pickerRequest.accepts(request), !Task.isCancelled, isViewVisible else { return }
                 guard let image = decoded else {
                     viewModel.reportImageLoadFailure("所选图片无法解码，请换一张试试")
                     return
                 }
                 viewModel.usePickedImage(image)
             } catch {
+                guard pickerRequest.accepts(request), !Task.isCancelled, isViewVisible else { return }
                 viewModel.reportImageLoadFailure(error.localizedDescription)
             }
         }
     }
 
     private func presentPhotoPicker(resumeCamera: Bool) {
+        guard !isPhotoPickerPresented, !isLoadingPickedImage else { return }
         shouldResumeCameraAfterPicker = resumeCamera
-
-        guard isPhotoPickerPresented else {
-            isPhotoPickerPresented = true
-            return
-        }
-
-        // 自愈：标志为 true 但系统弹层实际没弹出来（present 被 UIKit 丢弃）时，
-        // 单写 true 不会触发任何变化，用户会看到「点了导入没反应」。
-        isPhotoPickerPresented = false
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(80))
-            isPhotoPickerPresented = true
-        }
+        resumeTask?.cancel()
+        viewModel.stop()
+        isPhotoPickerPresented = true
     }
 
-    /// 仅当相册是从「实时取景」打开时，关闭后才恢复相机。
-    /// 从权限页 / 无相机页打开相册时，取消选择不应反向触发相机权限。
-    /// 350ms 缓冲用于等待「已选图片」的异步加载。
     private func scheduleCameraResumeAfterPickerDismiss() {
         let shouldResume = shouldResumeCameraAfterPicker
         shouldResumeCameraAfterPicker = false
-        guard shouldResume else { return }
+        if shouldResume { resumeIfNeeded() }
+    }
 
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(350))
-            guard !Task.isCancelled, isViewVisible else { return }
-            guard viewModel.capturedImage == nil, !isLoadingPickedImage else { return }
-            await viewModel.prepare()
+    private func resumeIfNeeded() {
+        guard isViewVisible, !isPhotoPickerPresented, !isLoadingPickedImage,
+              viewModel.capturedImage == nil else { return }
+        resumeTask?.cancel()
+        resumeTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled, isViewVisible, scenePhase == .active,
+                  !isPhotoPickerPresented, !isLoadingPickedImage,
+                  viewModel.capturedImage == nil else { return }
+            await viewModel.refreshPermission()
         }
     }
 }

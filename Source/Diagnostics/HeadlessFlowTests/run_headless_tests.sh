@@ -48,7 +48,8 @@ echo "== 2/3 编译真实 App 业务源码 + 测试入口 =="
     -I "$BUILD" \
     -o "$BUILD/HeadlessFlowTests" \
     "$BUILD/libUIKit.a" \
-    "$ROOT/Sources/CamCardCore/BusinessCardFieldParser.swift" \
+    "$ROOT/CamCardCore/BusinessCardFieldParser.swift" \
+    "$ROOT/Common/ManualCardQuad.swift" \
     "$ROOT/Models/BusinessCard.swift" \
     "$ROOT/Models/CardFormValues.swift" \
     "$ROOT/Models/ScanDraft.swift" \

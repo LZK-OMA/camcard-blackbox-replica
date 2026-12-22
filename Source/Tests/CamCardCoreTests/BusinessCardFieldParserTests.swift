@@ -291,3 +291,52 @@ final class BusinessCardFieldParserTests: XCTestCase {
         )
     }
 }
+
+extension BusinessCardFieldParserTests {
+    func testInternationalFragmentsAndMultipleEmails() {
+        let raw = """
+        ALPINE FREIGHT LOGISTICS
+        Sofia Marchetti
+        Head of Procurement
+        Mobile: +1 (415)
+        555-0123
+        Office: +1 (415) 555-0198
+        Fax: +1 (415) 555-0199
+        Email: s.marchetti@alpinefreight.example
+        orders@alpinefreight.example
+        Web: alpinefreight.example
+        """
+        let result = BusinessCardFieldParser.parse(rawText: raw)
+        XCTAssertEqual(result.rawText, raw)
+        XCTAssertEqual(result.mobile, "+14155550123")
+        XCTAssertEqual(result.phone, "+14155550198")
+        XCTAssertEqual(result.fax, "+14155550199")
+        XCTAssertEqual(result.company, "ALPINE FREIGHT LOGISTICS")
+        XCTAssertEqual(result.email, "s.marchetti@alpinefreight.example / orders@alpinefreight.example")
+        XCTAssertEqual(result.website, "https://alpinefreight.example")
+    }
+
+    func testEnglishTradeWithoutWebsite() {
+        let result = BusinessCardFieldParser.parse(rawText: """
+        Daniel Okafor
+        Licensed Electrician
+        Okafor Electric
+        Mobile +1 (312) 555-0187
+        dan.okafor@mailbox.example
+        """)
+        XCTAssertEqual(result.mobile, "+13125550187")
+        XCTAssertEqual(result.company, "Okafor Electric")
+        XCTAssertEqual(result.jobTitle, "Licensed Electrician")
+        XCTAssertNil(result.website)
+        XCTAssertNil(result.fax)
+    }
+}
+
+extension BusinessCardFieldParserTests {
+    func testSeparatedCountryCodeAndReflowedLabels() {
+        let parsed = BusinessCardFieldParser.parse(rawText: "Mobile +1 415\n555-0123\nT02500009999\nF02500001010")
+        XCTAssertEqual(parsed.mobile, "+14155550123")
+        XCTAssertEqual(parsed.phone, "02500009999")
+        XCTAssertEqual(parsed.fax, "02500001010")
+    }
+}

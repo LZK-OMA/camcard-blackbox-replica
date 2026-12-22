@@ -60,7 +60,8 @@ import SwiftUI
             CardDetailView(
                 card: card,
                 store: environment.cardStore,
-                exporter: environment.contactExporter
+                exporter: environment.contactExporter,
+                onDelete: { id in try? environment.cardStore.delete(id: id) }
             )
         } else {
             Text("Mock 数据为空")

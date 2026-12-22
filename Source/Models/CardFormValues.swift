@@ -7,20 +7,21 @@
 //  设计约束：
 //  - 表单使用「非可选字符串」承接键盘输入，提交时再统一转成 nil / 归一化值；
 //  - 这是唯一允许在 UI 与 BusinessCard 之间搬运字段的中间类型；
-//  - 不包含 fax：本次校对页固定 8 个核心字段，编辑时保留已有 fax 不变。
+//  - 传真单独保存，不混入手机或办公电话。
 //
 
 import Foundation
 
 // MARK: - 表单字段
 
-/// 校对页与编辑页的 8 个核心字段。
+/// 校对页与编辑页的 8 个核心字段和可选传真。
 enum CardFormField: String, CaseIterable, Identifiable, Hashable {
     case name
     case company
     case jobTitle
     case mobile
     case phone
+    case fax
     case email
     case website
     case address
@@ -34,6 +35,7 @@ enum CardFormField: String, CaseIterable, Identifiable, Hashable {
         case .jobTitle: return "职位"
         case .mobile: return "手机"
         case .phone: return "电话"
+        case .fax: return "传真"
         case .email: return "邮箱"
         case .website: return "网址"
         case .address: return "地址"
@@ -47,6 +49,7 @@ enum CardFormField: String, CaseIterable, Identifiable, Hashable {
         case .jobTitle: return "briefcase"
         case .mobile: return "iphone"
         case .phone: return "phone"
+        case .fax: return "printer"
         case .email: return "envelope"
         case .website: return "globe"
         case .address: return "mappin.and.ellipse"
@@ -60,6 +63,7 @@ enum CardFormField: String, CaseIterable, Identifiable, Hashable {
         case .jobTitle: return "请输入职位"
         case .mobile: return "请输入手机号码"
         case .phone: return "请输入办公电话"
+        case .fax: return "请输入传真"
         case .email: return "name@example.com"
         case .website: return "https://example.com"
         case .address: return "请输入地址"
@@ -69,13 +73,14 @@ enum CardFormField: String, CaseIterable, Identifiable, Hashable {
 
 // MARK: - 表单值
 
-/// 可编辑的 8 字段表单值。空串代表「用户清空」，写入时转换为 nil。
+/// 可编辑的 表单值。空串代表「用户清空」，写入时转换为 nil。
 struct CardFormValues: Equatable {
     var name: String = ""
     var company: String = ""
     var jobTitle: String = ""
     var mobile: String = ""
     var phone: String = ""
+    var fax: String = ""
     var email: String = ""
     var website: String = ""
     var address: String = ""
@@ -88,6 +93,7 @@ struct CardFormValues: Equatable {
         jobTitle: String = "",
         mobile: String = "",
         phone: String = "",
+        fax: String = "",
         email: String = "",
         website: String = "",
         address: String = ""
@@ -97,6 +103,7 @@ struct CardFormValues: Equatable {
         self.jobTitle = jobTitle
         self.mobile = mobile
         self.phone = phone
+        self.fax = fax
         self.email = email
         self.website = website
         self.address = address
@@ -109,6 +116,7 @@ struct CardFormValues: Equatable {
             jobTitle: card.jobTitle ?? "",
             mobile: card.mobile ?? "",
             phone: card.phone ?? "",
+            fax: card.fax ?? "",
             email: card.email ?? "",
             website: card.website ?? "",
             address: card.address ?? ""
@@ -122,6 +130,7 @@ struct CardFormValues: Equatable {
             jobTitle: parsed.jobTitle ?? "",
             mobile: parsed.mobile ?? "",
             phone: parsed.phone ?? "",
+            fax: parsed.fax ?? "",
             email: parsed.email ?? "",
             website: parsed.website ?? "",
             address: parsed.address ?? ""
@@ -138,6 +147,7 @@ struct CardFormValues: Equatable {
             case .jobTitle: return jobTitle
             case .mobile: return mobile
             case .phone: return phone
+            case .fax: return fax
             case .email: return email
             case .website: return website
             case .address: return address
@@ -150,6 +160,7 @@ struct CardFormValues: Equatable {
             case .jobTitle: jobTitle = newValue
             case .mobile: mobile = newValue
             case .phone: phone = newValue
+            case .fax: fax = newValue
             case .email: email = newValue
             case .website: website = newValue
             case .address: address = newValue
@@ -192,13 +203,14 @@ struct CardFormValues: Equatable {
     // MARK: - 写入
 
     /// 把表单值写回实体。空串一律写成 nil，随后由 `sanitize()` 负责归一化。
-    /// 注意：不会改动 tags / notes / fax / 图片路径。
+    /// 注意：不会改动 tags / notes / 图片路径。
     func apply(to card: BusinessCard) {
         card.name = trimmedValue(for: .name)
         card.company = trimmedValue(for: .company)
         card.jobTitle = trimmedValue(for: .jobTitle)
         card.mobile = trimmedValue(for: .mobile)
         card.phone = trimmedValue(for: .phone)
+        card.fax = trimmedValue(for: .fax)
         card.email = trimmedValue(for: .email)
         card.website = trimmedValue(for: .website)
         card.address = trimmedValue(for: .address)
