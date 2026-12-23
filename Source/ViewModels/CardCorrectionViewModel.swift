@@ -64,12 +64,13 @@ final class CardCorrectionViewModel {
     /// 编辑模式异步加载图片时的 loading 状态，供 UI 展示占位进度。
     private(set) var isLoadingImages = false
 
-    private(set) var rawText: String
-    private(set) var confidence: Float
+    private var latest: RecognitionSnapshot
+    var rawText: String { latest.rawText }
+    var confidence: Float { latest.confidence }
     private(set) var isRecognizing = false
     private(set) var needsRecognition = false
     private var recognitionID = UUID()
-    private var automaticFields = ParsedCardFields()
+    private var automaticFields: ParsedCardFields { latest.fields }
     private var edited = Set<CardFormField>()
     private var emailAlternatives: [String] = []
     private(set) var warnings: [String]
@@ -85,6 +86,8 @@ final class CardCorrectionViewModel {
     /// 编辑模式下用于后台异步读取图片的相对路径。
     private let originalImagePath: String?
     private let processedImagePath: String?
+    private let editAdjustment: CardImageAdjustment
+    private var processedImageIsUpright: Bool?
     @ObservationIgnored private var didLoadEditImages = false
     /// 防止 `.task` 在页面反复出现时并发重复解码；与 UI 的 isLoadingImages 分离，
     /// 因为编辑模式初始就需要展示 loading 占位。
@@ -96,7 +99,7 @@ final class CardCorrectionViewModel {
 
         switch mode {
         case .create(let draft):
-            self.automaticFields = draft.parsed
+            self.latest = draft.evidence.latest
             self.emailAlternatives = draft.emailAlternatives
             self.values = draft.fields
             self.initialValues = draft.fields
@@ -104,8 +107,8 @@ final class CardCorrectionViewModel {
             self.processedImage = draft.processedImage
             self.originalImagePath = nil
             self.processedImagePath = nil
-            self.rawText = draft.rawText
-            self.confidence = draft.confidence
+            self.editAdjustment = .unchanged
+            self.processedImageIsUpright = draft.evidence.processedImageIsUpright
             self.warnings = draft.warnings
             self.didDetectCardBoundary = draft.didDetectCardBoundary
             self.source = draft.source
@@ -120,12 +123,13 @@ final class CardCorrectionViewModel {
             self.originalImage = nil
             self.processedImage = nil
             self.originalImagePath = card.originalImageFilename
-            self.processedImagePath = card.processedImageFilename
+            self.processedImagePath = card.processedImageFilename ?? card.originalImageFilename
+            self.editAdjustment = card.correctedImageAdjustment
             // 首帧就展示 loading 占位，避免先闪一下「图片不可用」。
             self.isLoadingImages = true
 
-            self.rawText = card.scanEvidence?.latest.rawText ?? ""
-            self.confidence = 1
+            self.latest = RecognitionSnapshot(rawText: card.scanEvidence?.latest.rawText ?? "",
+                                              confidence: 1, fields: ParsedCardFields())
             self.warnings = []
             self.didDetectCardBoundary = card.processedImageFilename != nil
             self.source = card.source
@@ -160,7 +164,8 @@ final class CardCorrectionViewModel {
             processed = await CardImageLoader.shared.image(
                 relativePath: processedImagePath,
                 using: manager,
-                maxPixelSize: 1800
+                maxPixelSize: 1800,
+                adjustment: editAdjustment
             )
             guard !Task.isCancelled else { return }
         }
@@ -231,12 +236,12 @@ final class CardCorrectionViewModel {
         guard case .create(let draft) = mode else {
             preconditionFailure("仅新建模式会使用 draftForSaving")
         }
-        let latest = RecognitionSnapshot(rawText: rawText, confidence: confidence, fields: automaticFields)
-        let evidence = ScanEvidence(initial: draft.evidence.initial, latest: latest, cropChanged: needsRecognition)
+        let evidence = ScanEvidence(initial: draft.evidence.initial, latest: latest, cropChanged: needsRecognition,
+                                    processedImageIsUpright: processedImageIsUpright)
         return ScanDraft(
             id: draft.id,
             originalImage: draft.originalImage,
-            processedImage: manuallyCorrectedImage ?? draft.processedImage,
+            processedImage: manuallyCorrectedImage ?? processedImage,
             rawText: rawText,
             confidence: confidence,
             didDetectCardBoundary: didDetectCardBoundary,
@@ -257,6 +262,7 @@ final class CardCorrectionViewModel {
         isRecognizing = false
         needsRecognition = true
         manuallyCorrectedImage = image
+        processedImageIsUpright = nil
         wasManuallyCorrected = true
         didDetectCardBoundary = true
         // 手动校正后，「未检测到边缘」的提示不再成立。
@@ -285,6 +291,13 @@ final class CardCorrectionViewModel {
                 errorMessage = "新图未识别到文字，已保留原字段。请调整边角或手动填写。"
                 return
             }
+            let upright = await CardPerspectiveCorrector.uprightImage(image, for: ocr)
+            guard id == recognitionID, !Task.isCancelled else { return }
+            if let upright {
+                if wasManuallyCorrected { manuallyCorrectedImage = upright }
+                else { processedImage = upright }
+            }
+            processedImageIsUpright = upright != nil
             let fields = pipeline.extract(ocr.rawText)
             let old = CardFormValues(parsed: automaticFields)
             let new = CardFormValues(parsed: fields)
@@ -292,10 +305,8 @@ final class CardCorrectionViewModel {
                 if values[field] != old[field] { edited.insert(field) }
                 if !edited.contains(field) { values[field] = new[field] }
             }
-            automaticFields = fields
+            latest = ocr.snapshot(fields: fields)
             emailAlternatives = ocr.emailAlternatives
-            rawText = ocr.rawText
-            confidence = ocr.meanConfidence
             warnings = pipeline.reviewWarnings(ocr: ocr, fields: fields,
                                                detected: didDetectCardBoundary)
             needsRecognition = false

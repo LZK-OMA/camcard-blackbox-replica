@@ -1,16 +1,25 @@
 # 名片全能王（CamCard Clone）
 
-## 期末修订 1.1（构建 2，待 Mac 复测）
+使用 SwiftUI、SwiftData 和 Vision 实现离线名片扫描、校对、检索和联系人导出。最低部署版本为 iOS 17.4。
 
-先阅读 [模拟器验证指南](Reports/Mac-Verification.md) 和 [用户反馈与增量规格](Reports/Revision-SDD.md)。源代码、SwiftPM 用例和 Xcode UI 用例已更新。首次报告、截图、演示视频和 Fixtures/Results 保留作历史对照。期末测试结果另写入 Reports/RevisionResults。本轮改动整理成了 [期末修订 Prompt](Reports/Revision-Log.md)。
+## 期末提交 · 1.1（构建 2）
 
-在 Mac 项目根目录运行 `bash Scripts/verify_mac.sh`。正常启动不注入模拟相机，模拟器可通过系统相册选择真实图片。
+[期末修订与回归验证报告](Reports/Final/CamCard%20期末修订与回归验证报告.pdf) · [冻结说明与证据索引](Reports/Final/README.md) · [初交报告](Reports/名片全能王复刻报告.pdf)
 
-> GitHub 仓库：https://github.com/LZK-OMA/camcard-blackbox-replica
+业务代码于 2026 年 12 月 23 日冻结。第六轮独立复测使用 Xcode 16.0 和 iOS 18.0 的 iPhone 16 Pro 模拟器。
 
-> 项目报告：`Reports/名片全能王复刻报告.pdf`
+| 项目 | 第六轮结果 |
+| --- | --- |
+| 自动化 | 104 项全部通过，保留上轮 99 项，新增 5 项 |
+| OCR | 30 张合成名片的 240 个字段与标注一致，传真另计 30/30 |
+| 课程场景 | 18 项通过，T03、T04 部分验证。真机测试暂缓 |
+| 修订规格 | 12 项通过，R1、R2、R9 部分验证 |
 
-一个完全离线的 iOS 17+ 名片扫描与管理工作流，使用 SwiftUI + SwiftData + Vision 实现。无第三方依赖、无网络请求。
+## 运行与复测
+
+用 Xcode 打开 `CamCardApp.xcodeproj`，选择 `CamCardApp` 和 iOS 模拟器运行。可从系统相册导入 `Fixtures/Images` 中的名片。自动化测试使用独立模拟器，按[模拟器验证指南](Reports/Mac-Verification.md)设置 `SIMULATOR_UDID` 后，在项目根目录执行 `bash Scripts/verify_mac.sh`。
+
+[修订规格](Reports/Revision-SDD.md) · [开发记录](Reports/Revision-Log.md) · [评测脚本](Scripts/README.md)
 
 ## 端到端闭环
 
@@ -96,17 +105,6 @@
 | `Scripts/` | 图片生成、评测、图表、报告转换脚本 |
 | `Reports/` | 项目报告（md/pdf）、AccuracyReport、图表、spec.md、prompt.txt |
 | `Assets/` | UI Golden 截图、演示视频 |
-
-## 集成说明
-
-1. 将 `Source/App/`、`Source/Common/`、`Source/Models/`、`Source/Services/`、`Source/Views/`、`Source/ViewModels/`、`Source/Preview/` 加入 iOS App Target。
-2. 将 `Source/CamCardCore` 加入同一个 Target，或把本地 SwiftPM 包 `CamCardCore` 链接进 App。解析器 API 已声明为 `public`，两种方式均可编译。
-3. 在 Target 的 Info 中补充权限：
-   - **`NSCameraUsageDescription`（必须）**：相机预览与拍摄。
-   - `NSContactsUsageDescription`：用于「导出到联系人」。
-   - `NSPhotoLibraryUsageDescription`（可选）：本实现使用 PhotosPicker，通常无需完整相册权限。
-   - 仓库已提供 `Source/App/Info.plist` 模板，可直接作为 Target 的 Info.plist，或把上述键合并进现有 Info.plist。
-4. Xcode 工程最低部署版本 iOS 17.4。App 不需要网络权限或定位权限。
 
 ## 第一次作业验证记录（不代表本轮结果）
 

@@ -452,6 +452,7 @@ def build_report(
     e2e_errors: list[dict],
     generated_at: str,
     fax_errors: dict,
+    ios_simulator: bool = False,
 ) -> str:
     dataset = dataset_summary(gt_map)
     categories = " / ".join(
@@ -459,7 +460,8 @@ def build_report(
     )
 
     sections = []
-    sections.append("# 30 张名片数据集评测报告\n")
+    platform = "iOS 模拟器" if ios_simulator else "macOS"
+    sections.append(f"# 30 张名片数据集评测报告（{platform}）\n")
     sections.append(f"> 生成时间：{generated_at}\n")
     sections.append("## 1. 数据集\n")
     sections.append(
@@ -473,7 +475,7 @@ def build_report(
     sections.append(
         "两套评测口径：\n\n"
         "1. **抽取层**：`ground_truth.raw_text` → `CardFieldParser`，隔离 OCR 影响，验证字段抽取规则。\n"
-        "2. **端到端**：图片 → Vision 区域检测/透视校正 → Vision OCR → `CardFieldParser`，验证真实链路。\n\n"
+        "2. **端到端**：图片 → Vision 区域检测/透视校正 → Vision OCR（含自动局部复读）→ `CardFieldParser`。不计人工选择。发生自动修正时，`ocr_results.json` 的 `textBeforeLocalReview` 保留复读前原文。\n\n"
         "归一化规则（spec §7.3 的评测口径）：\n\n"
         "- 空串 / `null` 视为缺失；\n"
         "- 姓名 / 公司 / 职位 / 地址：忽略全部空白差异；\n"
@@ -509,7 +511,7 @@ def build_report(
         f"- 名片边界检测成功：**{percent(quality['detection_rate'])}**\n"
         f"- OCR 平均置信度：**{quality['mean_confidence']:.3f}**\n"
         f"- Ground Truth 行召回率：**{percent(quality['line_recall'])}**\n"
-        f"- 整卡字符相似度（difflib）：**{percent(quality['char_similarity'])}**\n"
+        f"- 整卡字符相似度（difflib）：**{quality['char_similarity']:.2%}**\n"
         f"- 单张耗时：平均 {quality['mean_duration_ms']:.1f} ms / 中位 {quality['median_duration_ms']:.1f} ms"
     )
 
@@ -524,15 +526,23 @@ def build_report(
     )
 
     sections.append("## 8. 复现命令\n")
-    sections.append(
-        "```bash\n"
-        "# 使用项目中原有的 30 张 PNG 采证，保留第一次作业基线\n"
-        "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \\\n"
-        "  swift test --disable-sandbox --filter EvaluationEvidenceTests\n\n"
-        "# 计算准确率并生成本报告\n"
-        "python3 Scripts/evaluate.py\n"
-        "```\n"
-    )
+    if ios_simulator:
+        sections.append(
+            "在已启动的专用模拟器上直接运行扫描流程，不经过相册选择器。\n\n"
+            "```bash\n"
+            'SIMULATOR_UDID="实际 UDID" bash Scripts/run_simulator_evaluation.sh\n'
+            "```\n"
+        )
+    else:
+        sections.append(
+            "```bash\n"
+            "# 使用项目中原有的 30 张 PNG 采证，保留第一次作业基线\n"
+            "DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \\\n"
+            "  swift test --disable-sandbox --filter EvaluationEvidenceTests\n\n"
+            "# 计算准确率并生成本报告\n"
+            "python3 Scripts/evaluate.py\n"
+            "```\n"
+        )
 
     sections.append("## 9. 结论与限制\n")
     sections.append(
@@ -570,7 +580,9 @@ def main() -> int:
     parser.add_argument(
         "--out-metrics", default=str(ROOT / "Reports/RevisionResults/metrics.json")
     )
+    parser.add_argument("--ios-simulator", action="store_true", help="标注 iOS 模拟器采证和复现方式")
     parser.add_argument("--strict", action="store_true", help="基线未达门槛时返回非 0")
+    parser.add_argument("--strict-e2e", action="store_true", help="端到端参考门槛未通过时返回非 0")
     args = parser.parse_args()
 
     gt_map, ocr_map, parser_map = load_dataset(
@@ -616,6 +628,7 @@ def main() -> int:
         e2e_errors,
         generated_at,
         fax_errors,
+        ios_simulator=args.ios_simulator,
     )
 
     report_path = Path(args.out_report)
@@ -666,6 +679,8 @@ def main() -> int:
     print(f"报告：{report_path}")
     print(f"指标：{metrics_path}")
 
+    if args.strict_e2e and not e2e_gate["passed"]:
+        return 1
     if args.strict and not baseline_gate["passed"]:
         return 1
     return 0

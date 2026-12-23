@@ -491,7 +491,7 @@ final class CardRepository {
 
     // MARK: - 搜索内部实现
 
-    private struct ParsedQuery {
+    struct ParsedQuery {
         let tokens: [String]
         let digits: String
         let isPhoneQuery: Bool
@@ -513,6 +513,38 @@ final class CardRepository {
             isPhoneQuery = digits.count >= 5
                 && !folded.isEmpty
                 && folded.allSatisfy { phoneCharacters.contains($0) }
+        }
+
+        /// 返回原字符串中的范围，数字匹配只接收单个号码，避免跨号码拼接。
+        func highlights(in value: String, phone: Bool = false, pinyin: Bool = false) -> [Range<String.Index>] {
+            guard !value.isEmpty, !tokens.isEmpty, phone || !isPhoneQuery else { return [] }
+            var ranges: [Range<String.Index>] = []
+            for token in isPhoneQuery ? [digits] : tokens {
+                if phone, token.allSatisfy(\.isNumber) {
+                    let indices = value.indices.filter { value[$0].isNumber }
+                    let numbers = String(indices.map { value[$0] })
+                    if let match = numbers.range(of: token) {
+                        let start = numbers.distance(from: numbers.startIndex, to: match.lowerBound)
+                        let end = start + token.count - 1
+                        ranges.append(indices[start]..<value.index(after: indices[end]))
+                    }
+                    continue
+                }
+                var start = value.startIndex
+                while start < value.endIndex, let match = value.range(
+                    of: token, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
+                    range: start..<value.endIndex
+                ), !match.isEmpty {
+                    ranges.append(match)
+                    start = match.upperBound
+                }
+                // 多音字、首字母和连续拼音按字段提示，沿用建索引时的整段转写。
+                if pinyin, start == value.startIndex, token.first?.isLetter == true,
+                   BusinessCard.pinyinVariants(for: value).contains(where: { $0.contains(token) }) {
+                    return [value.startIndex..<value.endIndex]
+                }
+            }
+            return ranges
         }
     }
 

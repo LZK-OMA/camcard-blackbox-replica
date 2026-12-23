@@ -15,31 +15,31 @@ struct CardImageView: View {
     var contentMode: ContentMode = .fill
     var maxPixelSize: CGFloat = 900
     var cornerRadius: CGFloat = 0
+    var adjustment: CardImageAdjustment = .unchanged
 
     @State private var image: UIImage?
     @State private var isLoading = true
 
     var body: some View {
-        ZStack {
-            placeholder
-
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: contentMode)
-                    .transition(.opacity.animation(.easeOut(duration: 0.18)))
+        // 由占位层承接外部尺寸，避免按比例填充的图片撑大圆角裁剪区域。
+        placeholder
+            .overlay {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: contentMode)
+                        .transition(.opacity.animation(.easeOut(duration: 0.18)))
+                }
             }
-        }
-        .clipped()
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .task(id: cacheKey) {
-            await load()
-        }
-        .accessibilityHidden(true)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .task(id: cacheKey) {
+                await load()
+            }
+            .accessibilityHidden(true)
     }
 
     private var cacheKey: String {
-        "\(relativePath ?? "nil")#\(Int(maxPixelSize))"
+        "\(relativePath ?? "nil")#\(Int(maxPixelSize))#\(adjustment)"
     }
 
     private var placeholder: some View {
@@ -57,7 +57,7 @@ struct CardImageView: View {
                 ProgressView()
                     .controlSize(.small)
                     .tint(.secondary)
-            } else {
+            } else if image == nil {
                 Image(systemName: "photo")
                     .font(.title3)
                     .foregroundStyle(.tertiary)
@@ -71,7 +71,8 @@ struct CardImageView: View {
         let loaded = await CardImageLoader.shared.image(
             relativePath: relativePath,
             using: imageFileManager,
-            maxPixelSize: maxPixelSize
+            maxPixelSize: maxPixelSize,
+            adjustment: adjustment
         )
 
         guard !Task.isCancelled else {

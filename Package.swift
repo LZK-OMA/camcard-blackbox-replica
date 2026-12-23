@@ -30,23 +30,30 @@ let package = Package(
         .target(
             name: "CamCardAppCore",
             dependencies: ["UIKit", "CamCardCore"],
-            path: ".",
+            path: "Source",
+            exclude: [
+                "App", "CamCardAppUITests", "CamCardCore", "Preview", "Tests", "Views",
+                "Common/AppTheme.swift", "Services/CameraCaptureService.swift", "Services/SampleCardFactory.swift",
+                "ViewModels/CameraCaptureViewModel.swift", "ViewModels/CardDetailViewModel.swift",
+                "Diagnostics/HeadlessFlowTests/Shim", "Diagnostics/HeadlessFlowTests/TestRunner.swift",
+                "Diagnostics/HeadlessFlowTests/run_headless_tests.sh"
+            ],
             sources: [
-                "Source/Common/ManualCardQuad.swift",
-                "Source/Models/BusinessCard.swift",
-                "Source/Models/CardFormValues.swift",
-                "Source/Models/ScanDraft.swift",
-                "Source/Services/CardRepository.swift",
-                "Source/Services/CardStore.swift",
-                "Source/Services/CardImageFileManager.swift",
-                "Source/Services/CardImageLoader.swift",
-                "Source/Services/CardScanPipeline.swift",
-                "Source/Services/ContactExporter.swift",
-                "Source/ViewModels/CardListViewModel.swift",
-                "Source/ViewModels/CardScannerViewModel.swift",
-                "Source/ViewModels/CardCorrectionViewModel.swift",
-                "Source/Diagnostics/HeadlessFlowTests/Stubs.swift",
-                "Source/Diagnostics/HeadlessFlowTests/PackageTestSupport.swift"
+                "Common/ManualCardQuad.swift",
+                "Models/BusinessCard.swift",
+                "Models/CardFormValues.swift",
+                "Models/ScanDraft.swift",
+                "Services/CardRepository.swift",
+                "Services/CardStore.swift",
+                "Services/CardImageFileManager.swift",
+                "Services/CardImageLoader.swift",
+                "Services/CardScanPipeline.swift",
+                "Services/ContactExporter.swift",
+                "ViewModels/CardListViewModel.swift",
+                "ViewModels/CardScannerViewModel.swift",
+                "ViewModels/CardCorrectionViewModel.swift",
+                "Diagnostics/HeadlessFlowTests/Stubs.swift",
+                "Diagnostics/HeadlessFlowTests/PackageTestSupport.swift"
             ]
         ),
 

@@ -328,7 +328,7 @@ struct CardListView: View {
                             } label: {
                                 CardListRow(
                                     row: row,
-                                    query: viewModel.query,
+                                    query: CardRepository.ParsedQuery(query: viewModel.query),
                                     imageFileManager: store.imageFileManager
                                 )
                                 // 整张卡片（含全部内边距留白）都是命中区域。
@@ -576,16 +576,31 @@ private struct CardListRow: View {
     /// 纯值快照：视图层绝不接触 SwiftData 模型，避免后台属性图更新时触发
     /// SwiftData 的 performAndWait 与 SwiftUI MovableLock 互等死锁。
     let row: CardListViewModel.CardRowSnapshot
-    let query: String
+    let query: CardRepository.ParsedQuery
 
-    private func highlighted(_ value: String) -> Text {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    @Environment(\.colorScheme) private var colorScheme
+
+    // 卡片是 borderless 按钮。显式使用动态标签色，避免文字层级继承深色品牌 tint。
+    private var emphasis: Color {
+        colorScheme == .dark ? Color(red: 0.37, green: 0.90, blue: 0.83) : AppTheme.accent
+    }
+
+    private func highlighted(_ value: String, phone: Bool = false, pinyin: Bool = true) -> Text {
         var text = AttributedString(value)
-        if !term.isEmpty, let range = text.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) {
-            text[range].foregroundColor = AppTheme.accent
-            text[range].backgroundColor = AppTheme.accent.opacity(0.13)
+        for match in query.highlights(in: value, phone: phone, pinyin: pinyin) {
+            guard let range = Range<AttributedString.Index>(match, in: text) else { continue }
+            text[range].foregroundColor = emphasis
+            text[range].backgroundColor = emphasis.opacity(0.13)
         }
         return Text(text)
+    }
+
+    private var matchedPhones: [String] {
+        row.phones.filter { !query.highlights(in: $0, phone: true).isEmpty }
+    }
+
+    private var matchedEmails: [String] {
+        row.emails.filter { !query.highlights(in: $0).isEmpty }
     }
 
     let imageFileManager: CardImageFileManager
@@ -595,9 +610,10 @@ private struct CardListRow: View {
             CardImageView(
                 relativePath: row.thumbnailPath,
                 imageFileManager: imageFileManager,
-                contentMode: .fill,
+                contentMode: .fit,
                 maxPixelSize: 420,
-                cornerRadius: 12
+                cornerRadius: 12,
+                adjustment: row.thumbnailAdjustment
             )
             .frame(width: 92, height: 66)
             .overlay(
@@ -608,7 +624,6 @@ private struct CardListRow: View {
             VStack(alignment: .leading, spacing: 5) {
                 highlighted(row.title)
                     .font(.headline)
-                    .foregroundStyle(.primary)
                     .lineLimit(1)
 
                 if let company = row.company,
@@ -616,7 +631,7 @@ private struct CardListRow: View {
                    company != row.title {
                     highlighted(company)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color(uiColor: .secondaryLabel))
                         .lineLimit(1)
                 }
 
@@ -626,48 +641,60 @@ private struct CardListRow: View {
                             .lineLimit(1)
                     }
 
-                    if let primaryNumber = row.primaryNumber {
+                    if matchedPhones.isEmpty, let primaryNumber = row.primaryNumber {
                         if row.jobTitle?.isEmpty == false {
                             Circle()
                                 .fill(Color.secondary.opacity(0.35))
                                 .frame(width: 3, height: 3)
                         }
-                        highlighted(primaryNumber)
+                        Text(primaryNumber)
                             .monospacedDigit()
                             .lineLimit(1)
                     }
                 }
                 .font(.caption)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color(uiColor: .secondaryLabel))
+
+                ForEach(matchedPhones, id: \.self) { number in
+                    highlighted(number, phone: true, pinyin: false)
+                        .font(.caption.monospacedDigit())
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(matchedEmails, id: \.self) { email in
+                    highlighted(email, pinyin: false)
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 if !row.tags.isEmpty {
                     HStack(spacing: 5) {
                         ForEach(Array(row.tags.prefix(2)), id: \.self) { tag in
-                            Text(tag)
+                            highlighted(tag, pinyin: false)
                                 .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(AppTheme.accent)
+                                .foregroundStyle(emphasis)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 3)
                                 .background(
                                     Capsule(style: .continuous)
-                                        .fill(AppTheme.accent.opacity(0.09))
+                                        .fill(emphasis.opacity(0.09))
                                 )
                         }
 
                         if row.tags.count > 2 {
                             Text("+\(row.tags.count - 2)")
                                 .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(Color(uiColor: .secondaryLabel))
                         }
                     }
                 }
             }
+            .foregroundStyle(Color(uiColor: .label))
 
             Spacer(minLength: 0)
 
             Image(systemName: "chevron.right")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.quaternary)
+                .foregroundStyle(Color(uiColor: .tertiaryLabel))
         }
         .padding(12)
         .background(
@@ -688,7 +715,8 @@ private struct CardListRow: View {
         var components = [row.title]
         if let company = row.company, !company.isEmpty { components.append(company) }
         if let jobTitle = row.jobTitle, !jobTitle.isEmpty { components.append(jobTitle) }
-        if let primaryNumber = row.primaryNumber { components.append(primaryNumber) }
+        if matchedPhones.isEmpty, let primaryNumber = row.primaryNumber { components.append(primaryNumber) }
+        components += matchedPhones + matchedEmails
         return components.joined(separator: "，")
     }
 }

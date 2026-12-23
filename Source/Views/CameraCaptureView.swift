@@ -36,6 +36,9 @@ struct CameraCaptureView: View {
     @State private var pickerItem: PhotosPickerItem?
     @State private var isPhotoPickerPresented = false
     @State private var didAutoPresentPicker = false
+    #if DEBUG && targetEnvironment(simulator) && CAMCARD_PHOTO_TESTS
+    @State private var injectedFirstRead = false
+    #endif
     @State private var pickerRequest = ScanRequestGate()
     @State private var pickerTask: Task<Void, Never>?
     @State private var resumeTask: Task<Void, Never>?
@@ -81,8 +84,9 @@ struct CameraCaptureView: View {
             preferredItemEncoding: .compatible
         )
         .onChange(of: pickerItem) { _, newValue in
-            guard let newValue, isViewVisible else { return }
+            guard let newValue else { return }
             pickerItem = nil
+            guard isViewVisible, scenePhase != .background else { return }
             loadPickedImage(newValue)
         }
         .onChange(of: isPhotoPickerPresented) { oldValue, newValue in
@@ -96,7 +100,12 @@ struct CameraCaptureView: View {
                 // scheduleCameraResumeAfterPickerDismiss() 决定是否恢复。
                 guard !startsWithPhotoPicker || viewModel.permission != .idle else { break }
                 resumeIfNeeded()
-            case .background, .inactive:
+            case .background:
+                // 系统选图弹窗可能短暂 inactive，仅真正退到后台时废弃读取。
+                cancelImageLoad(resume: false)
+                resumeTask?.cancel()
+                viewModel.stop()
+            case .inactive:
                 resumeTask?.cancel()
                 viewModel.stop()
             @unknown default:
@@ -739,7 +748,18 @@ struct CameraCaptureView: View {
                 }
             }
             do {
+                #if DEBUG && targetEnvironment(simulator) && CAMCARD_PHOTO_TESTS
+                // 只在相册专项的隔离测试库中控制首次返回；重选始终走真实解码。
+                let process = ProcessInfo.processInfo
+                let fault = !injectedFirstRead && process.arguments.contains("-uiTestResetData")
+                    ? process.environment["CAMCARD_FIRST_READ"] : nil
+                injectedFirstRead = true
+                let bytes = try await item.loadTransferable(type: Data.self)
+                if fault == "slow" { try await Task.sleep(for: .seconds(12)) }
+                let data = fault == "corrupt" ? Data([0, 1, 2]) : bytes
+                #else
                 let data = try await item.loadTransferable(type: Data.self)
+                #endif
                 guard pickerRequest.accepts(request), !Task.isCancelled, isViewVisible else { return }
                 guard let data else {
                     viewModel.reportImageLoadFailure("所选图片无法读取，请换一张试试")

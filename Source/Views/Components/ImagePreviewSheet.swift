@@ -77,6 +77,6 @@ struct ImagePreviewSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
         }
-        .preferredColorScheme(.dark)
+        .environment(\.colorScheme, .dark)
     }
 }

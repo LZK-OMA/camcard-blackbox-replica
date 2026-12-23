@@ -4,6 +4,8 @@
 
 本目录提供「30 张测试名片 → 真实 Vision OCR → 字段抽取 → 准确率报告」的完整可复现流程。
 
+iOS 模拟器全量评测和相册专项的命令见 [模拟器验证指南](../Reports/Mac-Verification.md)。额外的旋转与合成图放在 Fixtures/Regression，独立于固定的 30 张标准图。
+
 ## 目录结构
 
 ```
@@ -43,8 +45,10 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
 python3 Scripts/evaluate.py
 
 # 推荐直接执行此命令，复用已有的 30 张图片，只做采证和评测
-bash Scripts/run_evaluation.sh
+bash Scripts/run_evaluation.sh --strict --strict-e2e
 ```
+
+`--strict` 检查原文抽取门槛，`--strict-e2e` 另查端到端参考门槛。两者都不计入人工采用的备选。自动局部复读发生修正时，`ocr_results.json` 同时记录复读前的 `textBeforeLocalReview` 与最终的 `ocrRawText`。
 
 ## 指标定义
 

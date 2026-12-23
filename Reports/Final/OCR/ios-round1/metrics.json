@@ -1,0 +1,303 @@
+{
+  "generatedAt": "2026-12-23 11:16:47",
+  "dataset": {
+    "total": 30,
+    "categories": {
+      "中文": 14,
+      "中英双语": 6,
+      "英文": 10
+    }
+  },
+  "baseline": {
+    "fields": {
+      "name": {
+        "expected_non_null": 30,
+        "predicted_non_null": 30,
+        "correct": 30,
+        "exact_rate": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "null_expected": 0,
+        "null_correct": 0,
+        "null_correctness": 1.0
+      },
+      "company": {
+        "expected_non_null": 29,
+        "predicted_non_null": 29,
+        "correct": 29,
+        "exact_rate": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "null_expected": 1,
+        "null_correct": 1,
+        "null_correctness": 1.0
+      },
+      "jobTitle": {
+        "expected_non_null": 29,
+        "predicted_non_null": 29,
+        "correct": 29,
+        "exact_rate": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "null_expected": 1,
+        "null_correct": 1,
+        "null_correctness": 1.0
+      },
+      "mobile": {
+        "expected_non_null": 27,
+        "predicted_non_null": 27,
+        "correct": 27,
+        "exact_rate": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "null_expected": 3,
+        "null_correct": 3,
+        "null_correctness": 1.0
+      },
+      "phone": {
+        "expected_non_null": 27,
+        "predicted_non_null": 27,
+        "correct": 27,
+        "exact_rate": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "null_expected": 3,
+        "null_correct": 3,
+        "null_correctness": 1.0
+      },
+      "email": {
+        "expected_non_null": 27,
+        "predicted_non_null": 27,
+        "correct": 27,
+        "exact_rate": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "null_expected": 3,
+        "null_correct": 3,
+        "null_correctness": 1.0
+      },
+      "website": {
+        "expected_non_null": 22,
+        "predicted_non_null": 22,
+        "correct": 22,
+        "exact_rate": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "null_expected": 8,
+        "null_correct": 8,
+        "null_correctness": 1.0
+      },
+      "address": {
+        "expected_non_null": 28,
+        "predicted_non_null": 28,
+        "correct": 28,
+        "exact_rate": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "null_expected": 2,
+        "null_correct": 2,
+        "null_correctness": 1.0
+      }
+    },
+    "macro_f1": 1.0,
+    "null_correctness": 1.0,
+    "correct_predictions": 219,
+    "total_fields": 240
+  },
+  "baselineGate": {
+    "checks": {
+      "姓名准确率": {
+        "value": 1.0,
+        "threshold": 0.95,
+        "pass": true
+      },
+      "公司准确率": {
+        "value": 1.0,
+        "threshold": 0.95,
+        "pass": true
+      },
+      "手机准确率": {
+        "value": 1.0,
+        "threshold": 0.95,
+        "pass": true
+      },
+      "邮箱准确率": {
+        "value": 1.0,
+        "threshold": 0.95,
+        "pass": true
+      },
+      "宏平均 F1": {
+        "value": 1.0,
+        "threshold": 0.9,
+        "pass": true
+      },
+      "空值正确率": {
+        "value": 1.0,
+        "threshold": 1.0,
+        "pass": true
+      }
+    },
+    "passed": true
+  },
+  "endToEnd": {
+    "fields": {
+      "name": {
+        "expected_non_null": 30,
+        "predicted_non_null": 30,
+        "correct": 30,
+        "exact_rate": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "null_expected": 0,
+        "null_correct": 0,
+        "null_correctness": 1.0
+      },
+      "company": {
+        "expected_non_null": 29,
+        "predicted_non_null": 29,
+        "correct": 29,
+        "exact_rate": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "null_expected": 1,
+        "null_correct": 1,
+        "null_correctness": 1.0
+      },
+      "jobTitle": {
+        "expected_non_null": 29,
+        "predicted_non_null": 29,
+        "correct": 29,
+        "exact_rate": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "null_expected": 1,
+        "null_correct": 1,
+        "null_correctness": 1.0
+      },
+      "mobile": {
+        "expected_non_null": 27,
+        "predicted_non_null": 27,
+        "correct": 27,
+        "exact_rate": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "null_expected": 3,
+        "null_correct": 3,
+        "null_correctness": 1.0
+      },
+      "phone": {
+        "expected_non_null": 27,
+        "predicted_non_null": 27,
+        "correct": 27,
+        "exact_rate": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "null_expected": 3,
+        "null_correct": 3,
+        "null_correctness": 1.0
+      },
+      "email": {
+        "expected_non_null": 27,
+        "predicted_non_null": 27,
+        "correct": 27,
+        "exact_rate": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "null_expected": 3,
+        "null_correct": 3,
+        "null_correctness": 1.0
+      },
+      "website": {
+        "expected_non_null": 22,
+        "predicted_non_null": 22,
+        "correct": 22,
+        "exact_rate": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "null_expected": 8,
+        "null_correct": 8,
+        "null_correctness": 1.0
+      },
+      "address": {
+        "expected_non_null": 28,
+        "predicted_non_null": 28,
+        "correct": 28,
+        "exact_rate": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "null_expected": 2,
+        "null_correct": 2,
+        "null_correctness": 1.0
+      }
+    },
+    "macro_f1": 1.0,
+    "null_correctness": 1.0,
+    "correct_predictions": 219,
+    "total_fields": 240
+  },
+  "endToEndGate": {
+    "checks": {
+      "姓名准确率": {
+        "value": 1.0,
+        "threshold": 0.95,
+        "pass": true
+      },
+      "公司准确率": {
+        "value": 1.0,
+        "threshold": 0.95,
+        "pass": true
+      },
+      "手机准确率": {
+        "value": 1.0,
+        "threshold": 0.95,
+        "pass": true
+      },
+      "邮箱准确率": {
+        "value": 1.0,
+        "threshold": 0.95,
+        "pass": true
+      },
+      "宏平均 F1": {
+        "value": 1.0,
+        "threshold": 0.9,
+        "pass": true
+      },
+      "空值正确率": {
+        "value": 1.0,
+        "threshold": 1.0,
+        "pass": true
+      }
+    },
+    "passed": true
+  },
+  "ocrQuality": {
+    "detection_rate": 1.0,
+    "mean_confidence": 0.6055317583333333,
+    "mean_duration_ms": 836.1319343249003,
+    "median_duration_ms": 705.7625651359558,
+    "line_recall": 0.9958333333333333,
+    "char_similarity": 0.9997942386831276
+  },
+  "baselineErrors": [],
+  "endToEndErrors": [],
+  "faxMismatches": {
+    "baseline": [],
+    "endToEnd": []
+  }
+}

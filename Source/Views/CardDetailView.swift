@@ -28,7 +28,7 @@ struct CardDetailView: View {
     @State private var isShowingDeleteConfirmation = false
     @State private var isShowingNotesEditor = false
     @State private var isShowingAddTag = false
-    @State private var isShowingOriginalImage = true
+    @State private var isShowingOriginalImage = false
     @State private var previewImage: UIImage?
     @State private var isLoadingPreview = false
 
@@ -72,7 +72,7 @@ struct CardDetailView: View {
     private var detailContent: some View {
         @Bindable var viewModel = viewModel
 
-        ScrollView {
+        return ScrollView {
             VStack(spacing: 18) {
                 heroImage
                 identitySection
@@ -230,6 +230,18 @@ struct CardDetailView: View {
         let saved = CardFormValues(card: card)
         return VStack(alignment: .leading, spacing: 6) {
             Text("\(title) · 置信度 \(Int((snapshot.confidence * 100).rounded()))%").bold()
+            if snapshot.usedColumnLayout == true {
+                Text("已按竖排列重排")
+            }
+            if let degrees = snapshot.rotationDegrees, degrees != 0 {
+                Text("识别方向已顺时针校正 \(degrees)°")
+            }
+            if let before = snapshot.textBeforeLocalReview {
+                DisclosureGroup("复读前原文（仅供参考）") {
+                    Text(before).foregroundStyle(.secondary)
+                }
+                Text("复读后原文").bold()
+            }
             Text(snapshot.rawText.isEmpty ? "没有可用的识别原文" : snapshot.rawText)
             Text("识别值 → 当前值").font(.caption).foregroundStyle(.secondary)
             ForEach(CardFormField.allCases) { field in
@@ -252,9 +264,10 @@ struct CardDetailView: View {
                     CardImageView(
                         relativePath: heroPath,
                         imageFileManager: store.imageFileManager,
-                        contentMode: .fill,
+                        contentMode: .fit,
                         maxPixelSize: 1800,
-                        cornerRadius: 22
+                        cornerRadius: 22,
+                        adjustment: heroAdjustment
                     )
                     .frame(maxWidth: .infinity)
                     .frame(height: 228)
@@ -285,19 +298,17 @@ struct CardDetailView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("查看名片大图")
 
-            if card.processedImageFilename != nil {
-                HStack(spacing: 2) {
-                    imageToggleButton("原图", isOriginal: true)
-                    imageToggleButton("校正图", isOriginal: false)
-                }
-                .padding(3)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(.black.opacity(0.46))
-                )
-                .padding(12)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            HStack(spacing: 2) {
+                imageToggleButton("原图", isOriginal: true)
+                imageToggleButton("校正图", isOriginal: false)
             }
+            .padding(3)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(.black.opacity(0.46))
+            )
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .overlay(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -306,10 +317,14 @@ struct CardDetailView: View {
     }
 
     private var heroPath: String {
-        if isShowingOriginalImage || card.processedImageFilename == nil {
+        if isShowingOriginalImage {
             return card.originalImageFilename
         }
         return card.processedImageFilename ?? card.originalImageFilename
+    }
+
+    private var heroAdjustment: CardImageAdjustment {
+        isShowingOriginalImage ? .unchanged : card.correctedImageAdjustment
     }
 
     private func imageToggleButton(_ title: String, isOriginal: Bool) -> some View {
@@ -341,14 +356,19 @@ struct CardDetailView: View {
     private func openImagePreview() {
         guard !isLoadingPreview else { return }
         isLoadingPreview = true
+        let path = heroPath
+        let adjustment = heroAdjustment
+        let original = isShowingOriginalImage
 
         Task {
             let image = await CardImageLoader.shared.image(
-                relativePath: heroPath,
+                relativePath: path,
                 using: store.imageFileManager,
-                maxPixelSize: 2400
+                maxPixelSize: 2400,
+                adjustment: adjustment
             )
             isLoadingPreview = false
+            guard original == isShowingOriginalImage else { return }
             guard let image else {
                 viewModel.showToast("图片文件不可用")
                 return

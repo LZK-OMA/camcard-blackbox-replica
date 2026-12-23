@@ -281,6 +281,86 @@ final class ReferenceSuiteHeadlessTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: imageURL.path), "保存后原图应已落盘")
     }
 
+    func testT20EmptyOCRAllowsManualCorrectionOnlyAfterValidation() async throws {
+        let scanner = CardScannerViewModel(pipeline: makeMockPipeline(detected: false, ocrLines: []))
+        scanner.process(image: makePackageTestImage(), source: .photoLibrary)
+        await scanner.activeTask?.value
+        let empty = try XCTUnwrap(scanner.draft)
+        XCTAssertTrue(scanner.reviewPresented)
+        XCTAssertFalse(scanner.isProcessing)
+        XCTAssertEqual(empty.parsed, ParsedCardFields())
+        XCTAssertTrue(empty.warnings.contains { $0.contains("未识别到文字") })
+        let editor = CardCorrectionViewModel(mode: .create(empty), store: store)
+        let invalid = await editor.save()
+        XCTAssertNil(invalid)
+        XCTAssertEqual(store.count(), 0)
+        editor.values.name = "人工录入"
+        let saved = await editor.save()
+        XCTAssertEqual(saved?.name, "人工录入")
+        XCTAssertEqual(store.count(), 1)
+    }
+
+    func testT20ThrownOCRRetainsPhotoForManualEntry() async throws {
+        let scanner = CardScannerViewModel(pipeline: makeMockPipeline(detected: true, failingOCR: true))
+        let image = makePackageTestImage()
+        scanner.process(image: image, source: .photoLibrary)
+        await scanner.activeTask?.value
+        XCTAssertFalse(scanner.isProcessing)
+        XCTAssertFalse(scanner.reviewPresented)
+        XCTAssertNil(scanner.draft)
+        let failure = try XCTUnwrap(scanner.failure)
+        XCTAssertTrue(failure.image === image)
+        scanner.startManualEntry(from: failure)
+        XCTAssertNil(scanner.failure)
+        XCTAssertTrue(scanner.reviewPresented)
+        XCTAssertTrue(scanner.draft?.originalImage === image)
+        XCTAssertEqual(scanner.draft?.parsed, ParsedCardFields())
+        XCTAssertEqual(store.count(), 0)
+    }
+
+    func testT20CancelledOCRCannotReplaceReselectedPhoto() async throws {
+        let delayed = DelayedRecognition()
+        let scanner = CardScannerViewModel(pipeline: CardScanPipeline(
+            recognizer: delayed, corrector: MockRectangleCorrector(detected: true)))
+        scanner.process(image: makePackageTestImage(), source: .camera)
+        let old = try XCTUnwrap(scanner.activeTask)
+        await delayed.waitForStart()
+        scanner.cancelCurrentTask()
+        XCTAssertFalse(scanner.isProcessing)
+        XCTAssertNil(scanner.detectedQuad)
+        XCTAssertFalse(scanner.reviewPresented)
+        let next = makePackageTestImage()
+        scanner.process(image: next, source: .photoLibrary)
+        await scanner.activeTask?.value
+        let id = try XCTUnwrap(scanner.draft?.id)
+        await delayed.finish()
+        await old.value
+        XCTAssertEqual(scanner.draft?.id, id)
+        XCTAssertTrue(scanner.draft?.originalImage === next)
+        XCTAssertTrue(scanner.reviewPresented)
+        XCTAssertNil(scanner.failure)
+        XCTAssertFalse(scanner.isProcessing)
+    }
+
+    func testT20ConcurrentSavesAndRepeatedEditsKeepOneRecord() async throws {
+        let create = CardCorrectionViewModel(mode: .create(draft("张三")), store: store)
+        create.values.name = "张三"
+        create.values.company = "测试公司"
+        let first = Task { await create.save() }
+        let second = Task { await create.save() }
+        let results = await [first.value, second.value].compactMap { $0 }
+        XCTAssertEqual(results.count, 1)
+        let card = try XCTUnwrap(results.first)
+        for index in 1...3 {
+            let edit = CardCorrectionViewModel(mode: .edit(card), store: store)
+            edit.values.name = "连续编辑\(index)"
+            let updated = await edit.save()
+            XCTAssertEqual(updated?.id, card.id)
+            store.reload()
+            XCTAssertEqual(store.cards.map(\.name), [edit.values.name])
+        }
+    }
+
     // MARK: - 期末反馈回归
 
     private func draft(_ raw: String) -> ScanDraft {
@@ -355,14 +435,15 @@ final class ReferenceSuiteHeadlessTests: XCTestCase {
 
     func testDiskReopenAfterFaxEditAndDeleteByID() async throws {
         let url = tempRoot.appendingPathComponent("isolated.store")
-        @MainActor func diskStore() throws -> CardStore {
+        @MainActor func diskStore() throws -> (CardStore, ModelContainer) {
             let database = try CardRepository.makePersistentContainer(storeURL: url)
             let repo = CardRepository(context: database.mainContext, imageFileManager: imageManager)
-            return CardStore(repository: repo, imageFileManager: imageManager)
+            return (CardStore(repository: repo, imageFileManager: imageManager), database)
         }
         let id: UUID
         do {
-            let db = try diskStore()
+            let (db, database) = try diskStore()
+            defer { withExtendedLifetime(database) {} }
             let scan = draft(try sample("TC04", in: loadGroundTruth()).raw_text)
             let card = try await db.createCard(from: scan, values: scan.fields)
             id = card.id
@@ -374,7 +455,8 @@ final class ReferenceSuiteHeadlessTests: XCTestCase {
             try db.addTag("供应商", to: card)
             try db.updateNotes("已确认", for: card)
         }
-        let reopened = try diskStore()
+        let (reopened, database) = try diskStore()
+        defer { withExtendedLifetime(database) {} }
         let card = try XCTUnwrap(reopened.cards.first)
         XCTAssertEqual(card.id, id)
         XCTAssertEqual(card.name, "校对后")
@@ -397,7 +479,8 @@ final class ReferenceSuiteHeadlessTests: XCTestCase {
         XCTAssertTrue(list.rows.isEmpty)
         XCTAssertFalse(imageManager.fileExists(named: original))
         XCTAssertFalse(imageManager.fileExists(named: processed))
-        XCTAssertTrue(try diskStore().cards.isEmpty)
+        let (finalStore, finalDatabase) = try diskStore()
+        withExtendedLifetime(finalDatabase) { XCTAssertTrue(finalStore.cards.isEmpty) }
     }
 
     // MARK: - R9–R15 二轮回归
@@ -554,6 +637,108 @@ final class ReferenceSuiteHeadlessTests: XCTestCase {
         XCTAssertNil(model.suggestedEmail)
     }
 
+    func testSidewaysNameRequiresTwoMatchingReadsAndFullPinyin() {
+        func input(_ email: String, confidence: Float = 0.5) -> [OCRTextLine] {
+            ["星澜科技（深圳）有限公司", "产品总监 陈亦丹", "Mobile 138 0000 1234", email].map {
+                OCRTextLine(text: $0, confidence: confidence, boundingBox: .zero)
+            }
+        }
+        let lines = input("chen.yizhou@example.com")
+        let correct = "产品总监 陈亦舟"
+        var sizes = [Bool]()
+        let revised = OCRSelection.reviewSidewaysName(lines) { _, enlarge in
+            sizes.append(enlarge)
+            return correct
+        }
+        XCTAssertEqual(sizes, [false, true])
+        var expected = lines
+        expected[1] = OCRTextLine(text: correct, confidence: 0.5, boundingBox: .zero)
+        XCTAssertEqual(revised, expected)
+        XCTAssertEqual(OCRSelection.reviewSidewaysName(lines) { _, large in large ? nil : correct }, lines)
+        XCTAssertEqual(OCRSelection.reviewSidewaysName(lines) { _, large in large ? "产品总监 陈亦周" : correct }, lines)
+        XCTAssertEqual(OCRSelection.reviewSidewaysName(lines) { _, _ in "技术总监 陈亦舟" }, lines)
+        for sample in [input(""), input("cyz@example.com"), input("chen.yizhou2@example.com"),
+                       input("chen.yidan@example.com"), input("chen.yizhou@example.com", confidence: 0.95),
+                       input("chen.yizhou@example.com / another@example.com")] {
+            XCTAssertEqual(OCRSelection.reviewSidewaysName(sample) { _, _ in correct }, sample)
+        }
+    }
+
+    func testSidewaysNameDoesNotChangeHomophonesOrSurname() {
+        for (original, revised, email) in [
+            ("李明", "李鸣", "li.ming@example.org"),
+            ("张欣", "王欣", "wang.xin@example.org"),
+            ("陈宇欣", "陈雨晴", "chen.yuqing@example.org")
+        ] {
+            let lines = ["示例科技有限公司", "产品总监 " + original, email].map {
+                OCRTextLine(text: $0, confidence: 0.5, boundingBox: .zero)
+            }
+            XCTAssertEqual(CardFieldParserBridge.parse(lines.map(\.text).joined(separator: "\n")).name, original)
+            XCTAssertEqual(OCRSelection.reviewSidewaysName(lines) { _, _ in "产品总监 " + revised }, lines)
+        }
+    }
+
+    func testTC04VCardFileRoundTripAndCleanup() throws {
+        let card = BusinessCard(name: "周慕青 Zhou Muqing", company: "澜庭国际酒店集团",
+                                jobTitle: "市场总监", mobile: "13600005555", phone: "01000006666",
+                                email: "muqing.zhou@example.com", website: "https://www.example.com/lanting",
+                                address: "北京市朝阳区建国路", originalImageFilename: "test.heic")
+        card.fax = "01000007777"
+        let exporter = ContactExporter(exportsDirectory: tempRoot)
+        let url = try exporter.makeVCardFile(for: card)
+        XCTAssertEqual(url.pathExtension, "vcf")
+        let data = try Data(contentsOf: url)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("FN:周慕青 Zhou Muqing"))
+        let contacts = try CNContactVCardSerialization.contacts(with: data)
+        XCTAssertEqual(contacts.count, 1)
+        let result = try XCTUnwrap(contacts.first)
+        XCTAssertEqual(result.familyName, "周")
+        XCTAssertEqual(result.givenName, "慕青")
+        XCTAssertEqual(result.nickname, "Zhou Muqing")
+        XCTAssertEqual(result.organizationName, card.company)
+        XCTAssertEqual(result.jobTitle, card.jobTitle)
+        XCTAssertEqual(result.phoneNumbers.map { BusinessCard.digitsOnly($0.value.stringValue) }.sorted(),
+                       ["01000006666", "01000007777", "13600005555"])
+        XCTAssertTrue(result.phoneNumbers.contains { $0.label == CNLabelPhoneNumberWorkFax &&
+            BusinessCard.digitsOnly($0.value.stringValue) == card.fax })
+        XCTAssertEqual(result.emailAddresses.first?.value as String?, card.email)
+        XCTAssertEqual(result.urlAddresses.first?.value as String?, card.website)
+        let address = try XCTUnwrap(result.postalAddresses.first?.value)
+        XCTAssertEqual(address.state, "北京市")
+        XCTAssertEqual(address.city, "北京市")
+        XCTAssertEqual(address.street, "朝阳区 建国路")
+        XCTAssertEqual(address.city + address.street.filter { !$0.isWhitespace }, card.address)
+        exporter.cleanupTemporaryFiles()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    func testSidewaysReviewProtectsContactValuesAndRequiresEvidence() {
+        func read(_ lines: [String], confidence: Float) -> OCRResult {
+            OCRResult(lines: lines.map { OCRTextLine(text: $0, confidence: confidence, boundingBox: .zero) },
+                      meanConfidence: confidence)
+        }
+        let lines = ["明道律师事务所", "顾清和", "M 13500008888", "F 010-0000 1234",
+                     "alice@example.com", "orders@example.com"]
+        let original = read(lines, confidence: 0.5)
+        XCTAssertTrue(OCRSelection.prefersUpright(read(lines, confidence: 0.8), over: original))
+        for index in [3, 5] {
+            var fewer = lines
+            fewer.remove(at: index)
+            fewer.append("高级工程师")
+            XCTAssertFalse(OCRSelection.prefersUpright(read(fewer, confidence: 1), over: original))
+        }
+        XCTAssertFalse(OCRSelection.prefersUpright(read(lines + ["高级工程师"], confidence: 0.4), over: original))
+        let local = "lee.lin@example.org"
+        for alternative in [nil, "leelin@example.net", "leelina@example.org", "lee.lin@example.org / b@example.org"] {
+            XCTAssertFalse(OCRSelection.supportsMissingDot(original: "iee.iin@example.org",
+                                                          upright: alternative, local: local))
+        }
+        XCTAssertTrue(OCRSelection.supportsMissingDot(original: "iee.iin@example.org",
+                                                     upright: "leelin@example.org", local: local))
+        XCTAssertFalse(OCRSelection.supportsMissingDot(original: "iee.iin@example.net",
+                                                      upright: "leelin@example.org", local: local))
+    }
+
     func testOCRRankingAndEmailDisagreement() {
         func result(_ texts: [String], _ confidence: Float) -> OCRResult {
             let lines = texts.map { OCRTextLine(text: $0, confidence: confidence, boundingBox: .zero) }
@@ -684,7 +869,9 @@ private actor DelayedRecognition: CardTextRecognizing {
     private var started: CheckedContinuation<Void, Never>?
 
     func recognizeText(in image: UIImage) async throws -> OCRResult {
-        await withCheckedContinuation { continuation in
+        // 仅阻塞首个请求，使重选的结果能先返回。
+        if pending != nil { return OCRResult(lines: defaultOCRLines, meanConfidence: 0.95) }
+        return await withCheckedContinuation { continuation in
             pending = continuation
             started?.resume()
             started = nil
@@ -702,4 +889,213 @@ private actor DelayedRecognition: CardTextRecognizing {
         ], meanConfidence: 1))
         pending = nil
     }
+}
+
+// 用缺少 fax 和 scanEvidenceData 的旧结构创建真实磁盘库，验证新增可选列的轻量迁移。
+private enum LegacySchema {
+    @Model final class BusinessCard {
+        @Attribute(.unique) var id: UUID
+        var name: String?
+        var company: String?
+        var jobTitle: String?
+        var mobile: String?
+        var phone: String?
+        var email: String?
+        var website: String?
+        var address: String?
+        var tags: [String]
+        var notes: String?
+        var originalImageFilename: String
+        var processedImageFilename: String?
+        var createdAt: Date
+        var updatedAt: Date
+        var sourceRaw: String
+        var searchIndex: String
+
+        init(id: UUID) {
+            self.id = id
+            name = "旧联系人"
+            phone = "01012345678"
+            tags = ["合作方"]
+            notes = "升级前"
+            originalImageFilename = "legacy/original.jpg"
+            createdAt = Date()
+            updatedAt = Date()
+            sourceRaw = "manual"
+            searchIndex = "旧联系人"
+        }
+    }
+}
+
+extension ReferenceSuiteHeadlessTests {
+    func testUpgradeStoreWithoutFaxOrEvidence() throws {
+        let url = tempRoot.appendingPathComponent("legacy.store")
+        let id = UUID()
+        try autoreleasepool {
+            let schema = Schema([LegacySchema.BusinessCard.self])
+            let config = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+            let legacy = try ModelContainer(for: schema, configurations: [config])
+            legacy.mainContext.insert(LegacySchema.BusinessCard(id: id))
+            try legacy.mainContext.save()
+        }
+        let current = try CardRepository.makePersistentContainer(storeURL: url)
+        try withExtendedLifetime(current) {
+            let cards = try current.mainContext.fetch(FetchDescriptor<BusinessCard>())
+            XCTAssertEqual(cards.count, 1)
+            let card = try XCTUnwrap(cards.first)
+            XCTAssertEqual(card.id, id)
+            XCTAssertEqual(card.name, "旧联系人")
+            XCTAssertEqual(card.phone, "01012345678")
+            XCTAssertEqual(card.tags, ["合作方"])
+            XCTAssertEqual(card.notes, "升级前")
+            XCTAssertEqual(card.originalImageFilename, "legacy/original.jpg")
+            XCTAssertNil(card.fax)
+            XCTAssertNil(card.scanEvidence)
+            card.fax = "01012345679"
+            try current.mainContext.save()
+        }
+    }
+
+    func testSearchHighlightsUseQueryTokensAndIndividualNumbers() {
+        func matches(_ query: String, _ value: String, phone: Bool = false) -> [String] {
+            CardRepository.ParsedQuery(query: query).highlights(in: value, phone: phone, pinyin: !phone)
+                .map { String(value[$0]) }
+        }
+        XCTAssertEqual(matches("138-0000-1313", "138 0000 1313", phone: true), ["138 0000 1313"])
+        XCTAssertEqual(matches("138-0000-1313", "13300001212", phone: true), [])
+        XCTAssertEqual(matches("xingye", "星野"), ["星野"])
+        XCTAssertEqual(matches("xy", "星野"), ["星野"])
+        XCTAssertEqual(matches("星野 传媒", "星野文化传媒"), ["星野", "传媒"])
+        XCTAssertEqual(matches("li Ming", "LI Ming"), ["LI", "Ming"])
+    }
+
+    func testCompanyReviewNeedsAgreementAndPreservesOtherFields() {
+        func review(_ accurate: String, _ bilingual: String, _ fast: String) -> String? {
+            OCRSelection.reviewCompanyHeader("Rlver Labs• Sam • CEO", company: "Rlver Labs",
+                accurate: accurate + " • Sara", bilingual: bilingual + "• Sam", fast: fast)
+        }
+        XCTAssertEqual(review("River Labs", "River Labs", "River Labs Sam"), "River Labs• Sam • CEO")
+        XCTAssertNil(review("River Labs", "Rlver Labs", "River Labs"))
+        XCTAssertNil(review("River Labs", "River Labs", "River LabsX"))
+        XCTAssertNil(review("Rover Labs", "Rover Labs", "Rover Labs"))
+    }
+
+    func testOCRRetryAndLocalReviewSafeguards() {
+        let lines = ["周慕青 Zhou Muging", "M 13600005555"].map {
+            OCRTextLine(text: $0, confidence: 0.45, boundingBox: .zero)
+        }
+        let read = OCRResult(lines: lines, meanConfidence: 0.45)
+        XCTAssertFalse(OCRSelection.needsRetry(read))
+        let pipeline = CardScanPipeline()
+        let warnings = pipeline.reviewWarnings(ocr: read, fields: pipeline.extract(read.rawText), detected: true)
+        XCTAssertTrue(warnings.contains { $0.contains("姓名") && $0.contains("Muging") })
+        XCTAssertFalse(OCRSelection.isClose("alice@one.org", "bob@two.org"))
+        XCTAssertNil(OCRSelection.verticalEmail(fast: "alice@one.org", bilingual: "bob@one.org",
+                                                accurate: "alice@one.org", enlarged: "alice@one.org"))
+        XCTAssertNil(OCRSelection.verticalEmail(fast: "alice@one.org", bilingual: "alice@one.org",
+                                                accurate: "alice@two.org", enlarged: "alice@two.org"))
+    }
+
+    func testUKPostcodeOnlyCorrectsDigitPosition() {
+        let raw = "15 High Street, London SW1A OAA"
+        XCTAssertEqual(CardFieldParserBridge.parse(raw).address, "15 High Street, London SW1A 0AA")
+        XCTAssertEqual(CardFieldParserBridge.parse("15 High Street, London SW1A 1OO").address,
+                       "15 High Street, London SW1A 1OO")
+    }
+}
+
+extension ReferenceSuiteHeadlessTests {
+    func testInternationalOCRNumberSurvivesSaveSearchAndExport() async throws {
+        let scan = draft("Alice Johnson\nMobile +1 （415） 555-0123\nFax ＋1（312）555-0187")
+        let card = try await store.createCard(from: scan, values: scan.fields)
+        XCTAssertEqual(card.mobile, "+14155550123")
+        XCTAssertEqual(card.fax, "+13125550187")
+        XCTAssertEqual(card.scanEvidence?.initial.rawText, scan.rawText)
+        let repo = CardRepository(context: container.mainContext, imageFileManager: imageManager)
+        XCTAssertEqual(try repo.search("+1 (415) 555-0123").map(\.id), [card.id])
+        let vcf = ContactExporter().vCard(for: card)
+        XCTAssertTrue(vcf.contains("TEL;TYPE=CELL:+14155550123"))
+        XCTAssertTrue(vcf.contains("TEL;TYPE=WORK,FAX:+13125550187"))
+        let contacts = try CNContactVCardSerialization.contacts(with: Data(vcf.utf8))
+        let numbers = try XCTUnwrap(contacts.first).phoneNumbers.map { $0.value.stringValue }
+        XCTAssertEqual(Set(numbers), Set(["+14155550123", "+13125550187"]))
+    }
+
+    func testReviewEvidenceSurvivesManualEditsAndRescan() async throws {
+        let image = makePackageTestImage()
+        let pipeline = makeMockPipeline(detected: true)
+        let outcome = await pipeline.correct(image)
+        let first = OCRResult(lines: defaultOCRLines, meanConfidence: 0.9, usedColumnLayout: true,
+                              textBeforeLocalReview: "initial reading", rotationDegrees: 90)
+        let scan = await pipeline.makeDraft(originalImage: image, outcome: outcome, ocr: first,
+                                      fields: pipeline.extract(first.rawText), source: .photoLibrary)
+        let model = CardCorrectionViewModel(mode: .create(scan), store: store)
+        XCTAssertNil(model.suggestedEmail)
+        model.clear(.email)
+        model.applyManualCorrection(image)
+        let second = OCRResult(lines: defaultOCRLines, meanConfidence: 0.92,
+                               textBeforeLocalReview: "second reading", rotationDegrees: 180)
+        await model.recognizeAgain(using: CardScanPipeline(recognizer: FixedOCR(result: second)))
+        let saved = await model.save()
+        let evidence = try XCTUnwrap(saved?.scanEvidence)
+        XCTAssertEqual(evidence.initial.textBeforeLocalReview, "initial reading")
+        XCTAssertEqual(evidence.initial.usedColumnLayout, true)
+        XCTAssertEqual(evidence.initial.rotationDegrees, 90)
+        XCTAssertEqual(evidence.latest.textBeforeLocalReview, "second reading")
+        XCTAssertEqual(evidence.latest.usedColumnLayout, false)
+        XCTAssertEqual(evidence.latest.rotationDegrees, 180)
+        XCTAssertEqual(evidence.latest.fields.email, "chen.yizhou@example.com")
+        XCTAssertNil(saved?.email)
+    }
+
+    func testSavedOrientationUsesCurrentCropAndNeverRotatesTwice() async throws {
+        let image = makePackageTestImage(width: 500, height: 800)
+        let pipeline = makeMockPipeline(detected: false)
+        let outcome = await pipeline.correct(image)
+        let ocr = OCRResult(lines: defaultOCRLines, meanConfidence: 0.95, rotationDegrees: 90)
+        let scan = await pipeline.makeDraft(originalImage: image, outcome: outcome, ocr: ocr,
+                                            fields: pipeline.extract(ocr.rawText), source: .photoLibrary)
+        XCTAssertTrue(scan.originalImage === image)
+        XCTAssertEqual(scan.displayImage.size, CGSize(width: 800, height: 500))
+        let card = try await store.createCard(from: scan, values: scan.fields)
+        let path = try XCTUnwrap(card.processedImageFilename)
+        XCTAssertEqual(card.correctedImageAdjustment, .unchanged)
+        XCTAssertEqual(card.scanEvidence?.latest.rotationDegrees, 90)
+        let edit = CardCorrectionViewModel(mode: .edit(card), store: store)
+        await edit.loadImagesIfNeeded()
+        XCTAssertEqual(edit.originalImage?.size, image.size)
+        XCTAssertEqual(edit.displayImage?.size, scan.displayImage.size)
+
+        // 旧版图片本身未旋转，角度只存在于记录中。原图与校正图缓存不能混用。
+        var record = try XCTUnwrap(card.scanEvidence)
+        record.processedImageIsUpright = nil
+        card.scanEvidenceData = try JSONEncoder().encode(record)
+        XCTAssertEqual(card.correctedImageAdjustment, .rotate(.right))
+        let legacy = await CardImageLoader.shared.image(relativePath: path, using: imageManager,
+                                                       adjustment: card.correctedImageAdjustment)
+        let untouched = await CardImageLoader.shared.image(relativePath: path, using: imageManager)
+        XCTAssertEqual(legacy?.size, image.size)
+        XCTAssertEqual(untouched?.size, scan.displayImage.size)
+        record.cropChanged = true
+        card.scanEvidenceData = try JSONEncoder().encode(record)
+        XCTAssertEqual(card.correctedImageAdjustment, .detect(perspective: false))
+        card.scanEvidenceData = nil
+        XCTAssertEqual(card.correctedImageAdjustment, .detect(perspective: false))
+        card.processedImageFilename = nil
+        XCTAssertEqual(card.correctedImageAdjustment, .detect(perspective: true))
+    }
+
+    func testOlderRecognitionSnapshotDecodesWithoutReviewFields() throws {
+        let data = Data(#"{"rawText":"old","confidence":0.8,"fields":{"name":"Lee"}}"#.utf8)
+        let snapshot = try JSONDecoder().decode(RecognitionSnapshot.self, from: data)
+        XCTAssertEqual(snapshot.fields.name, "Lee")
+        XCTAssertNil(snapshot.textBeforeLocalReview)
+        XCTAssertNil(snapshot.usedColumnLayout)
+        XCTAssertNil(snapshot.rotationDegrees)
+    }
+}
+
+private struct FixedOCR: CardTextRecognizing {
+    let result: OCRResult
+    func recognizeText(in image: UIImage) async throws -> OCRResult { result }
 }

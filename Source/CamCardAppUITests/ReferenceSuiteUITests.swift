@@ -12,6 +12,7 @@
 //
 
 import XCTest
+import UIKit
 
 final class ReferenceSuiteUITests: XCTestCase {
 
@@ -306,6 +307,133 @@ final class ReferenceSuiteUITests: XCTestCase {
         )
     }
 
+    // 在结果包中保留实际页面，便于核对列表对比度和键盘遮挡。
+    private func attachScreenshot(_ app: XCUIApplication, name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func testPreviewReturnsToSameAppearance() throws {
+        let app = launchApp()
+        sampleFlowToCorrection(app)
+        saveAndRequireCard(app)
+        openDetail(app)
+        app.buttons["原图"].tap()
+
+        // 取导航栏区域平均亮度。允许状态栏和过渡动画的小幅变化，捕获整页明暗翻转。
+        func brightness() throws -> Int {
+            let image = try XCTUnwrap(app.navigationBars["名片详情"].screenshot().image.cgImage)
+            let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
+                bytesPerRow: 1, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+            context.interpolationQuality = .high
+            context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return Int(try XCTUnwrap(context.data).load(as: UInt8.self))
+        }
+        let before = try brightness()
+        app.buttons["查看名片大图"].tap()
+        XCTAssertTrue(app.navigationBars["名片原图"].waitForExistence(timeout: 10))
+        app.buttons["关闭"].tap()
+        XCTAssertTrue(app.navigationBars["名片详情"].waitForExistence(timeout: 10))
+        XCTAssertLessThan(abs(try brightness() - before), 50)
+        backFromDetail(app)
+        XCTAssertTrue(cardRow(app).waitForExistence(timeout: 10))
+        attachScreenshot(app, name: "ListAfterPreview")
+    }
+
+    func testRecropPreservesClearedEmailAndEditedName() {
+        let app = launchApp()
+        sampleFlowToCorrection(app)
+        app.buttons["清空姓名"].tap()
+        let name = app.textFields["请输入姓名"]
+        name.tap()
+        name.typeText("校对姓名")
+        app.buttons["清空邮箱"].tap()
+        app.buttons["手动调整名片边角"].tap()
+        let reset = app.buttons["重置四角"]
+        XCTAssertTrue(reset.waitForExistence(timeout: 10))
+        reset.tap()
+        let corner = app.descendants(matching: .any)["左上角"].firstMatch
+        XCTAssertTrue(corner.waitForExistence(timeout: 5))
+        let initialX = corner.frame.midX
+        let start = corner.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: 24, dy: 14)))
+        XCTAssertGreaterThan(corner.frame.midX, initialX + 10, "左上角未随拖拽移动")
+        app.buttons["完成调整边角"].tap()
+        let stale = app.staticTexts["校正图已更新，当前文字和置信度仍来自上一次识别。"]
+        XCTAssertTrue(stale.waitForExistence(timeout: 10))
+        app.buttons["重新识别"].tap()
+        let refreshed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: stale)
+        wait(for: [refreshed], timeout: 45)
+        XCTAssertEqual(name.value as? String, "校对姓名")
+        XCTAssertFalse(app.buttons["清空邮箱"].exists)
+        saveAndRequireCard(app, containing: "校对姓名")
+    }
+
+    func testFaxEditClearAndRelaunch() {
+        let app = launchApp()
+        sampleFlowToCorrection(app)
+        verifyFaxEditClearAndRelaunch(app, name: "陈亦舟", mobile: "13800001234")
+    }
+
+    private func clearFax(in app: XCUIApplication, saveTitle: String) {
+        let clear = app.buttons["清空传真"]
+        let save = app.buttons[saveTitle]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        XCTAssertTrue(clear.waitForExistence(timeout: 5))
+
+        attachScreenshot(app, name: "FaxBeforeScroll")
+        // 键盘会改变固定保存栏的位置。从表单左侧图标区拖动，避开正在编辑的输入框。
+        for _ in 0..<5 {
+            if clear.isHittable { break }
+            let top = app.navigationBars.firstMatch.frame.maxY + 16
+            let bottom = save.frame.minY - 36
+            let distance = min(bottom - top, max(80, clear.frame.midY - (top + bottom) / 2))
+            let start = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: 40, dy: bottom))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
+                        withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        XCTAssertTrue(clear.isHittable, "清空传真按钮未露出，按钮 \(clear.frame)，保存栏 \(save.frame)")
+        attachScreenshot(app, name: "FaxVisible")
+        clear.tap()
+        XCTAssertFalse(clear.exists)
+    }
+
+    private func verifyFaxEditClearAndRelaunch(_ app: XCUIApplication, name: String, mobile: String) {
+        let fax = app.textFields["请输入传真"]
+        // 传真持久化直接走详情底栏的编辑入口。T14 单独验证更多菜单中的“编辑字段”。
+        func openFaxEditor() {
+            let edit = app.buttons["编辑"].firstMatch
+            XCTAssertTrue(edit.waitForExistence(timeout: 10))
+            edit.tap()
+            XCTAssertTrue(app.buttons["保存修改"].waitForExistence(timeout: 10))
+        }
+        fax.tap()
+        fax.typeText("01000007778")
+        saveAndRequireCard(app, containing: name)
+        app.terminate()
+        app.launchArguments = ["-uiTestResumeData"]
+        app.launch()
+        openDetail(app, containing: name)
+        XCTAssertTrue(app.buttons["传真，01000007778"].waitForExistence(timeout: 10))
+        openFaxEditor()
+        XCTAssertTrue(fax.waitForExistence(timeout: 10))
+        XCTAssertEqual(fax.value as? String, "01000007778")
+        clearFax(in: app, saveTitle: "保存修改")
+        app.buttons["保存修改"].tap()
+        XCTAssertTrue(app.navigationBars["名片详情"].waitForExistence(timeout: 15))
+        app.terminate()
+        app.launch()
+        openDetail(app, containing: name)
+        XCTAssertFalse(app.buttons["传真，01000007778"].exists)
+        openFaxEditor()
+        XCTAssertTrue(fax.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["清空传真"].exists)
+        XCTAssertEqual(app.textFields["请输入手机号码"].value as? String, mobile)
+    }
+
     // MARK: - T14 编辑姓名并保存
 
     func test_T14_editName_updatesDetail() {
@@ -358,6 +486,7 @@ final class ReferenceSuiteUITests: XCTestCase {
             "❌ T15：按公司关键字搜索不到名片"
         )
 
+        attachScreenshot(app, name: "ListSearchHighlight")
         let clearSearch = app.buttons["清除搜索"]
         if clearSearch.waitForExistence(timeout: 5) {
             clearSearch.tap()
@@ -423,7 +552,7 @@ final class ReferenceSuiteUITests: XCTestCase {
 
         // 删除确认弹窗是一个以标题为 label 的 overlay，内部才有真正的「删除」按钮；
         // 页面底栏也有一个同名「删除」按钮（被弹窗盖住），不能直接用 app.buttons["删除"]。
-        let deleteDialog = app.otherElements["删除这张名片？"].firstMatch
+        let deleteDialog = app.descendants(matching: .any)["删除这张名片？"].firstMatch
         XCTAssertTrue(
             deleteDialog.waitForExistence(timeout: 10),
             "❌ T17：没有出现删除确认弹窗"
@@ -455,7 +584,7 @@ final class ReferenceSuiteUITests: XCTestCase {
         cancel.tap()
         XCTAssertTrue(app.navigationBars["名片详情"].exists)
         bottomDelete.tap()
-        let confirm = app.otherElements["删除这张名片？"].firstMatch.buttons["删除"].firstMatch
+        let confirm = app.descendants(matching: .any)["删除这张名片？"].firstMatch.buttons["删除"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
         confirm.tap()
         XCTAssertTrue(app.staticTexts["还没有名片"].waitForExistence(timeout: 20))
@@ -490,6 +619,46 @@ final class ReferenceSuiteUITests: XCTestCase {
 
     // MARK: - T20 异常路径
 
+    func testT20RepeatedExitDiscardAndCancelDuplicate() {
+        let app = launchApp()
+        for _ in 0..<3 {
+            enterScanner(app)
+            let close = app.buttons["关闭相机"]
+            XCTAssertTrue(close.waitForExistence(timeout: 10))
+            close.tap()
+            XCTAssertTrue(app.staticTexts["还没有名片"].waitForExistence(timeout: 10))
+        }
+        sampleFlowToCorrection(app)
+        saveAndRequireCard(app)
+        openDetail(app)
+        app.buttons["编辑"].firstMatch.tap()
+        let clear = app.buttons["清空姓名"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 10))
+        clear.tap()
+        app.buttons["取消校对"].tap()
+        let discard = app.alerts["放弃修改？"].buttons["放弃"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        discard.tap()
+        XCTAssertTrue(app.staticTexts["陈亦舟"].waitForExistence(timeout: 10))
+        backFromDetail(app)
+
+        app.buttons["扫描名片"].tap()
+        let sample = app.buttons["使用示例名片"]
+        XCTAssertTrue(sample.waitForExistence(timeout: 10))
+        sample.tap()
+        let save = app.buttons["确认保存"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        save.tap()
+        let cancel = app.alerts["可能重复添加"].buttons["取消"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(save.isEnabled)
+        app.terminate()
+        let resumed = launchApp(reset: false)
+        XCTAssertTrue(cardRow(resumed).waitForExistence(timeout: 10))
+        XCTAssertEqual(resumed.buttons.matching(NSPredicate(format: "label CONTAINS %@", "陈亦舟")).count, 1)
+    }
+
     func test_T20_exceptionPaths_cancelAndValidation() {
         let app = launchApp()
 
@@ -512,7 +681,12 @@ final class ReferenceSuiteUITests: XCTestCase {
         XCTAssertTrue(clearAll.waitForExistence(timeout: 10), "❌ T20：缺少清空字段入口")
         clearAll.tap()
 
-        app.buttons["确认保存"].tap()
+        // 清空菜单收起时固定底栏短暂不可点，等待实际可操作再点保存。
+        let submit = app.buttons["确认保存"]
+        let ready = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true AND hittable == true"), object: submit)
+        wait(for: [ready], timeout: 5)
+        submit.tap()
         XCTAssertTrue(
             app.staticTexts["请至少填写姓名或公司"].waitForExistence(timeout: 15),
             "❌ T20：空字段提交没有展示校验错误"
@@ -523,3 +697,213 @@ final class ReferenceSuiteUITests: XCTestCase {
         )
     }
 }
+
+#if CAMCARD_PHOTO_TESTS
+// Scripts/verify_photos.sh 按用例在专用模拟器的系统相册中预置图片。
+extension ReferenceSuiteUITests {
+    private func importPhoto(at index: Int, keepingCards: Bool = false) -> XCUIApplication {
+        let app = launchApp(reset: !keepingCards)
+        if keepingCards {
+            let scan = app.buttons["扫描名片"]
+            XCTAssertTrue(scan.waitForExistence(timeout: 10))
+            scan.tap()
+        }
+        let album = app.buttons["从相册导入"]
+        XCTAssertTrue(album.waitForExistence(timeout: 10))
+        album.tap()
+        let photos = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo' OR label BEGINSWITH '照片'"))
+        let photo = photos.element(boundBy: index)
+        XCTAssertTrue(photo.waitForExistence(timeout: 12), "相册中未找到测试照片")
+        photo.tap()
+        let confirm = app.buttons["使用照片"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        confirm.tap()
+        XCTAssertTrue(app.buttons["确认保存"].waitForExistence(timeout: 45))
+        return app
+    }
+
+    // 真实系统相册与 Vision；只给第一次读取注入延迟或无法解码的数据。
+    func testR9PhotoReadCancellationBackgroundAndDecodeRetry() {
+        for scenario in ["cancel", "background", "corrupt"] {
+            print("R9 首次读取场景 \(scenario)")
+            let app = XCUIApplication()
+            app.launchArguments = ["-uiTestResetData"]
+            app.launchEnvironment["CAMCARD_FIRST_READ"] = scenario == "corrupt" ? "corrupt" : "slow"
+            app.launch()
+            defer { app.terminate() }
+            func select(_ index: Int) {
+                let album = app.buttons["从相册导入"].firstMatch
+                XCTAssertTrue(album.waitForExistence(timeout: 12))
+                album.tap()
+                let photo = app.images.matching(NSPredicate(
+                    format: "label BEGINSWITH 'Photo' OR label BEGINSWITH '照片'")).element(boundBy: index)
+                XCTAssertTrue(photo.waitForExistence(timeout: 12))
+                photo.tap()
+            }
+            select(0)
+            let cancel = app.buttons["取消读取"]
+            if scenario == "corrupt" {
+                let alert = app.alerts["相机提示"]
+                XCTAssertTrue(alert.waitForExistence(timeout: 10))
+                XCTAssertTrue(alert.staticTexts["所选图片无法解码，请换一张试试"].exists)
+                alert.buttons["好"].tap()
+            } else {
+                XCTAssertTrue(cancel.waitForExistence(timeout: 10))
+                if scenario == "background" {
+                    XCUIDevice.shared.press(.home)
+                    XCTAssertTrue(app.wait(for: .runningBackground, timeout: 8)
+                        || app.state == .runningBackgroundSuspended)
+                    app.activate()
+                } else {
+                    cancel.tap()
+                }
+                XCTAssertTrue(cancel.waitForNonExistence(timeout: 3))
+            }
+            XCTAssertFalse(app.buttons["使用照片"].exists)
+            select(1)
+            let confirm = app.buttons["使用照片"]
+            XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+            confirm.tap()
+            XCTAssertTrue(app.buttons["确认保存"].waitForExistence(timeout: 45))
+            XCTAssertEqual(app.textFields["请输入姓名"].value as? String, "周慕青 Zhou Muqing")
+            XCTAssertFalse(app.alerts.firstMatch.exists)
+        }
+    }
+
+    func testImportedSidewaysChineseNameSurvivesRelaunch() {
+        let app = importPhoto(at: 0)
+        for (placeholder, expected) in [("请输入姓名", "陈亦舟"), ("请输入公司名称", "星澜科技（深圳）有限公司"),
+                                        ("请输入职位", "产品总监"), ("请输入手机号码", "13800001234"),
+                                        ("请输入办公电话", "075500005678"), ("name@example.com", "chen.yizhou@example.com")] {
+            XCTAssertEqual(app.textFields[placeholder].value as? String, expected, placeholder)
+        }
+        attachScreenshot(app, name: "TC01Rot270Automatic")
+        saveAndRequireCard(app)
+        app.terminate()
+        let reopened = launchApp(reset: false)
+        openDetail(reopened)
+        XCTAssertTrue(reopened.staticTexts["陈亦舟"].waitForExistence(timeout: 5))
+        XCTAssertTrue(reopened.buttons["校正图"].isSelected)
+        attachScreenshot(reopened, name: "TC01Rot270AfterRelaunch")
+    }
+
+    func testImported270AutomaticallyCorrectsFields() {
+        let app = importPhoto(at: 0)
+        for (placeholder, expected) in [("请输入姓名", "罗建国"), ("请输入公司名称", "市城市规划研究院"),
+                                         ("请输入职位", "高级工程师"), ("请输入办公电话", "073100002727"),
+                                         ("请输入传真", "073100002828"), ("name@example.com", "luo.jianguo@example.cn")] {
+            XCTAssertEqual(app.textFields[placeholder].value as? String, expected, placeholder)
+        }
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "采用备选邮箱")).firstMatch.exists)
+        saveAndRequireCard(app, containing: "罗建国")
+        app.terminate()
+        let reopened = launchApp(reset: false)
+        openDetail(reopened, containing: "罗建国")
+        XCTAssertTrue(reopened.buttons["校正图"].isSelected)
+        let address = reopened.staticTexts.matching(NSPredicate(
+            format: "label CONTAINS %@", "长沙市岳麓区岳麓大道")).firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: 5))
+        XCTAssertTrue(address.label.filter { !$0.isWhitespace }.contains("长沙市岳麓区岳麓大道0000号规划大厦9层"))
+        attachScreenshot(reopened, name: "TC14Rot270AfterRelaunch")
+    }
+
+    func testImportedPhotos() {
+        let expected = [
+            ("周慕青 Zhou Muqing", "muqing.zhou@example.com"),
+            ("顾清和", "gu.qinghe@example.com"),
+            ("罗建国", "luo.jianguo@example.cn"),
+            ("邵怀瑾", "shao.huaijin@example.com")
+        ]
+        for (index, pair) in expected.enumerated() {
+            print("相册校对 \(pair.0) · \(pair.1)")
+            let app = importPhoto(at: index)
+            defer { app.terminate() }
+            XCTAssertEqual(app.textFields["请输入姓名"].value as? String, pair.0)
+            XCTAssertEqual(app.textFields["name@example.com"].value as? String, pair.1)
+            let alternate = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "采用备选邮箱")).firstMatch
+            if index == 2 || index == 3 {
+                XCTAssertFalse(alternate.exists, "自动修正后的旧读数不可再作为可点击的备选")
+            }
+            if index == 0 {
+                XCTAssertEqual(app.textFields["请输入传真"].value as? String, "01000007777")
+                clearFax(in: app, saveTitle: "确认保存")
+                verifyFaxEditClearAndRelaunch(app, name: pair.0, mobile: "13600005555")
+            }
+        }
+    }
+
+    func testImportedRegressionPhotos() throws {
+        for index in 0..<6 {
+            let app = importPhoto(at: index, keepingCards: index > 2)
+            defer { app.terminate() }
+            if index < 2 {
+                XCTAssertEqual(app.textFields["请输入手机号码"].value as? String, "+14155550123")
+                XCTAssertEqual(app.textFields["请输入姓名"].value as? String, "Alice Johnson")
+                XCTAssertEqual(app.textFields["https://example.com"].value as? String,
+                               index == 0 ? "https://www.example.com/alice" : "https://www.example.com/ALICE")
+            } else {
+                let planning = index < 4
+                XCTAssertEqual(app.textFields["请输入公司名称"].value as? String,
+                               planning ? "市城市规划研究院" : "仁和医院")
+                XCTAssertEqual(app.textFields["name@example.com"].value as? String,
+                               planning ? "luo.jianguo@example.cn" : "shao.huaijin@example.com")
+
+                // 保留两组横竖副本，验证图片加载后没有越过卡片行间距。
+                app.buttons["确认保存"].tap()
+                if index == 3 || index == 5 {
+                    let keep = app.alerts["可能重复添加"].buttons["仍然保存"]
+                    XCTAssertTrue(keep.waitForExistence(timeout: 10))
+                    keep.tap()
+                }
+                XCTAssertTrue(app.buttons["扫描名片"].waitForExistence(timeout: 15))
+                if index == 5 {
+                    try checkThumbnailGaps(in: app)
+                    openDetail(app, containing: "邵怀瑾")
+                    XCTAssertTrue(app.buttons["校正图"].isSelected)
+                    for (tab, title, capture) in [("校正图", "名片校正图", "UprightPreview"),
+                                                   ("原图", "名片原图", "OriginalPreview")] {
+                        app.buttons[tab].tap()
+                        app.buttons["查看名片大图"].tap()
+                        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10))
+                        attachScreenshot(app, name: capture)
+                        app.buttons["关闭"].tap()
+                        XCTAssertTrue(app.navigationBars["名片详情"].waitForExistence(timeout: 10))
+                    }
+                }
+            }
+        }
+    }
+
+    private func checkThumbnailGaps(in app: XCUIApplication) throws {
+        let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@",
+                                                    "罗建国", "邵怀瑾"))
+        XCTAssertTrue(rows.element(boundBy: 3).waitForExistence(timeout: 10))
+        let frames = rows.allElementsBoundByIndex.map(\.frame).sorted { $0.minY < $1.minY }
+        XCTAssertEqual(frames.count, 4)
+        let shot = app.screenshot()
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = "MixedCardThumbnails"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+
+        // 在同一间隙比较缩略图下方和文字下方的背景，避免依赖系统外观的绝对颜色。
+        let image = try XCTUnwrap(shot.image.cgImage)
+        let scale = CGFloat(image.width) / app.frame.width
+        func brightness(_ x: CGFloat, _ y: CGFloat) throws -> Int {
+            let rect = CGRect(x: (x - 10) * scale, y: (y - 1) * scale, width: 20 * scale, height: 2 * scale)
+            let strip = try XCTUnwrap(image.cropping(to: rect))
+            let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
+                bytesPerRow: 1, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+            context.interpolationQuality = .high
+            context.draw(strip, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return Int(try XCTUnwrap(context.data).load(as: UInt8.self))
+        }
+        for (upper, lower) in zip(frames, frames.dropFirst()) {
+            let y = (upper.maxY + lower.minY) / 2
+            let left = try brightness(upper.minX + 58, y)
+            let middle = try brightness(upper.midX, y)
+            XCTAssertLessThanOrEqual(abs(left - middle), 4, "缩略图越过卡片边界 y=\(y)，灰度 \(left)/\(middle)")
+        }
+    }
+}
+#endif

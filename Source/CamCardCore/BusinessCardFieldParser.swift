@@ -172,7 +172,13 @@ public enum BusinessCardFieldParser {
 
         // 仅连接有国码、括号区号和独立本地号的相邻片段。
         // 不连接两个完整号码，也不修改留存的 OCR 原文。
+        // 只折叠号码中的全角符号，再处理国码/区号断行。公司名里的中文括号保持原样。
         let contactLines = normalizedNewlines
+            .replacingOccurrences(of: #"＋(?=[ \t]*[0-9０-９])"#, with: "+", options: .regularExpression)
+            .replacingOccurrences(
+                of: #"[(（][ \t]*([0-9０-９]{1,4})[ \t]*[)）](?=[ \t.-]*\n?[ \t]*[0-9０-９])"#,
+                with: "($1)", options: .regularExpression
+            )
             .replacingOccurrences(
                 of: #"(?im)^[ \t]*(mobile|cell|tel|office|fax|手机|电话|传真)[ \t]*[:：]?[ \t]*\n[ \t]*(?=[+(\d])"#,
                 with: "$1: ", options: .regularExpression
@@ -468,7 +474,7 @@ public enum BusinessCardFieldParser {
         "pro", "mobi", "asia", "club", "shop", "store", "design", "studio",
         "agency", "consulting", "solutions", "systems", "services", "global",
         "group", "world", "life", "live", "news", "media", "digital", "network",
-        "cloud", "software"
+        "cloud", "software", "example"
     ]
 
     private static func normalizeEmail(_ raw: String) -> String? {
@@ -547,6 +553,7 @@ public enum BusinessCardFieldParser {
 
     private static func normalizePhone(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .folding(options: .widthInsensitive, locale: nil)
         var hasPlus = trimmed.hasPrefix("+")
         var digits = String(trimmed.filter { $0.isASCII && $0.isNumber })
 
@@ -705,7 +712,11 @@ public enum BusinessCardFieldParser {
             return AddressExtraction(value: nil, lineIndexes: [])
         }
 
-        let value = joinAddress(group.map(\.text))
+        // 英国邮编最后三位固定为一位数字、两位字母，仅修正这一位置的 O/0。
+        let value = joinAddress(group.map(\.text)).replacingOccurrences(
+            of: #"\b([A-Z]{1,2}\d[\dA-Z]?) O(?=[A-Z]{2}$)"#,
+            with: "$1 0", options: .regularExpression
+        )
         return AddressExtraction(value: value, lineIndexes: Set(group.map(\.lineIndex)))
     }
 

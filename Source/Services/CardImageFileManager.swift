@@ -98,14 +98,14 @@ final class CardImageFileManager: @unchecked Sendable {
 
     private let fileManager: FileManager
     private let baseDirectoryOverride: URL?
-    private let removeDirectory: @Sendable (URL) throws -> Void
+    private let removeDirectory: (@Sendable (URL) throws -> Void)?
 
     /// - Parameters:
     ///   - fileManager: 便于测试注入。
     ///   - baseDirectory: 测试用根目录；生产环境传 nil，即使用 Documents。
     init(fileManager: FileManager = .default, baseDirectory: URL? = nil,
          removeDirectory: (@Sendable (URL) throws -> Void)? = nil) {
-        self.removeDirectory = removeDirectory ?? { try fileManager.removeItem(at: $0) }
+        self.removeDirectory = removeDirectory
         self.fileManager = fileManager
         self.baseDirectoryOverride = baseDirectory
     }
@@ -324,7 +324,11 @@ final class CardImageFileManager: @unchecked Sendable {
         guard fileManager.fileExists(atPath: directory.path) else { return }
 
         do {
-            try removeDirectory(directory)
+            if let removeDirectory {
+                try removeDirectory(directory)
+            } else {
+                try fileManager.removeItem(at: directory)
+            }
         } catch {
             throw CardImageFileManagerError.deleteFailed(error)
         }

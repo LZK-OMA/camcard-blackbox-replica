@@ -1,0 +1,258 @@
+[
+  {
+    "emailAlternatives" : [
+
+    ],
+    "fields" : {
+      "address" : "长沙市岳麓区岳麓大道 0000号 规划大厦9层",
+      "company" : "市城市规划研究院",
+      "email" : "luo.jianguo@example.cn",
+      "fax" : "073100002828",
+      "jobTitle" : "高级工程师",
+      "name" : "罗建国",
+      "phone" : "073100002727"
+    },
+    "id" : "TC14-rot180",
+    "meanConfidence" : 0.64285713,
+    "ocrRawText" : "市城市规划研究院\n罗建国\n高级工程师\nT 0731-0000 2727\nF 0731-0000 2828\nluo.jianguo@example.cn\n长沙市岳麓区岳麓大道 0000号 规划大厦9层",
+    "rotationDegrees" : 180,
+    "textBeforeLocalReview" : "市城市规划研究院\n罗建国\n高级工程师\nT 0731-0000 2727\nF 0731-0000 2828\nIuo.jianguo@example.cn\n长沙市岳麓区岳麓大道 0000号 规划大厦9层"
+  },
+  {
+    "emailAlternatives" : [
+
+    ],
+    "fields" : {
+      "address" : "长沙市岳麓区岳麓大道 0000号 规划大厦9层",
+      "company" : "市城市规划研究院",
+      "email" : "luo.jianguo@example.cn",
+      "fax" : "073100002828",
+      "jobTitle" : "高级工程师",
+      "name" : "罗建国",
+      "phone" : "073100002727"
+    },
+    "id" : "TC14-rot90",
+    "meanConfidence" : 0.64285713,
+    "ocrRawText" : "市城市规划研究院\n罗建国\n高级工程师\nT 0731-0000 2727\nF 0731-0000 2828\nluo.jianguo@example.cn\n长沙市岳麓区岳麓大道 0000号 规划大厦9层",
+    "rotationDegrees" : 90,
+    "textBeforeLocalReview" : "市城市规划研究院\n罗建国\n高级工程师\nT 0731-0000 2727\nF 0731-0000 2828\nIuojianguo@example.cn\n长沙市岳麓区岳麓大道 0000号 规划大厦9层"
+  },
+  {
+    "emailAlternatives" : [
+
+    ],
+    "fields" : {
+      "address" : "武汉市武昌区解放路 0000号 仁和医院 门诊楼 12层",
+      "company" : "仁和医院",
+      "email" : "shao.huaijin@example.com",
+      "fax" : "02700003939",
+      "jobTitle" : "主任医师 / 教授",
+      "mobile" : "13900003737",
+      "name" : "邵怀瑾",
+      "phone" : "02700003838"
+    },
+    "id" : "TC20-rot180",
+    "meanConfidence" : 0.6,
+    "ocrRawText" : "仁和医院\n邵怀瑾\n主任医师/教授\nM 139 0000 3737\nT 027-0000 3838\nF 027-0000 3939\nshao.huaijin@example.com\n武汉市武昌区解放路 0000号 仁和医院 门诊楼 12层",
+    "rotationDegrees" : 180,
+    "textBeforeLocalReview" : "仁和医院\n邵怀瑾\n主任医师/教授\nM 139 0000 3737\nT 027-0000 3838\nF 027-0000 3939\nshao.huajin@example.com\n武汉市武昌区解放路 0000号 仁和医院 门诊楼 12层"
+  },
+  {
+    "emailAlternatives" : [
+
+    ],
+    "fields" : {
+      "address" : "武汉市武昌区解放路0000号 仁和医院 门诊楼12层",
+      "company" : "仁和医院",
+      "email" : "shao.huaijin@example.com",
+      "fax" : "02700003939",
+      "jobTitle" : "主任医师 / 教授",
+      "mobile" : "13900003737",
+      "name" : "邵怀瑾",
+      "phone" : "02700003838"
+    },
+    "id" : "TC20-rot90",
+    "meanConfidence" : 0.6,
+    "ocrRawText" : "仁和医院\n邵怀瑾\n主任医师 /教授\nM 139 0000 3737\nT 027-0000 3838\nF 027-0000 3939\nshao.huaijin@example.com\n武汉市武昌区解放路0000号 仁和医院 门诊楼12层",
+    "rotationDegrees" : 90
+  },
+  {
+    "emailAlternatives" : [
+
+    ],
+    "fields" : {
+      "company" : "Northwind Labs",
+      "email" : "alice.johnson@example.com",
+      "jobTitle" : "Engineer",
+      "mobile" : "+14155550123",
+      "name" : "Alice Johnson",
+      "website" : "https://www.example.com/alice"
+    },
+    "id" : "synthetic-01-basic",
+    "meanConfidence" : 0.5833333,
+    "ocrRawText" : "Alice Johnson\nNorthwind Labs\nEngineer\nMobile +1 （415） 555-0123\nalice.johnson@example.com\nwww.example.com/alice",
+    "rotationDegrees" : 0
+  },
+  {
+    "emailAlternatives" : [
+
+    ],
+    "fields" : {
+      "company" : "Illume Labs",
+      "email" : "irene.jiang@example.com",
+      "jobTitle" : "Designer",
+      "mobile" : "+14155550198",
+      "name" : "Irene Jiang",
+      "website" : "https://www.example.com/illume"
+    },
+    "id" : "synthetic-02-tricky",
+    "meanConfidence" : 0.6666667,
+    "ocrRawText" : "Irene Jiang\nIllume Labs\nDesigner\nMobile +1 415 555 0198\nirene.jiang@example.com\nwww.example.com/illume",
+    "rotationDegrees" : 0
+  },
+  {
+    "emailAlternatives" : [
+
+    ],
+    "fields" : {
+      "company" : "Alpine Freight Logistics",
+      "email" : "s.marchetti@alpinefreight.example / orders@alpinefreight.example",
+      "jobTitle" : "Head of Procurement",
+      "mobile" : "+14155550123",
+      "name" : "Sofia Marchetti",
+      "website" : "https://alpinefreight.example"
+    },
+    "id" : "synthetic-03-two-emails",
+    "meanConfidence" : 0.5714286,
+    "ocrRawText" : "Sofia Marchetti\nAlpine Freight Logistics\nHead of Procurement\ns.marchetti@alpinefreight.example\norders@alpinefreight.example\nalpinefreight.example\nMobile +1 415 555 0123",
+    "rotationDegrees" : 0
+  },
+  {
+    "emailAlternatives" : [
+
+    ],
+    "fields" : {
+      "company" : "Okafor Electric",
+      "jobTitle" : "Licensed Electrician",
+      "mobile" : "+13125550187",
+      "name" : "Daniel Okafor"
+    },
+    "id" : "synthetic-04-no-email",
+    "meanConfidence" : 0.625,
+    "ocrRawText" : "Daniel Okafor\nOkafor Electric\nLicensed Electrician\nMobile +1 312 555 0187",
+    "rotationDegrees" : 0
+  },
+  {
+    "emailAlternatives" : [
+
+    ],
+    "fields" : {
+      "company" : "Northwind Labs",
+      "email" : "alice.johnson@example.com",
+      "jobTitle" : "Engineer",
+      "mobile" : "+14155550123",
+      "name" : "Alice Johnson",
+      "website" : "https://www.example.com/ALICE"
+    },
+    "id" : "synthetic-05-uppercase",
+    "meanConfidence" : 0.5833333,
+    "ocrRawText" : "Alice Johnson\nNorthwind Labs\nEngineer\nALICE.JOHNSON@EXAMPLE.COM\nWWW.EXAMPLE.COM/ALICE\nMobile +1 （415） 555-0123",
+    "rotationDegrees" : 0
+  },
+  {
+    "emailAlternatives" : [
+
+    ],
+    "fields" : {
+      "company" : "Brightline Ventures LLC",
+      "email" : "li.ming@example.com",
+      "jobTitle" : "Consultant",
+      "mobile" : "+14155550198",
+      "name" : "Li Ming"
+    },
+    "id" : "synthetic-06-legit-english-name",
+    "meanConfidence" : 0.7,
+    "ocrRawText" : "Li Ming\nBrightline Ventures LLC\nConsultant\nMobile +1 415 555 0198\nli.ming@example.com",
+    "rotationDegrees" : 0
+  },
+  {
+    "emailAlternatives" : [
+
+    ],
+    "fields" : {
+      "address" : "长沙市岳麓区岳麓大道 0000号 规划大厦9层",
+      "company" : "市城市规划研究院",
+      "email" : "luo.jianguo@example.cn",
+      "fax" : "073100002828",
+      "jobTitle" : "高级工程师",
+      "name" : "罗建国",
+      "phone" : "073100002727"
+    },
+    "id" : "TC14-rot270",
+    "meanConfidence" : 0.71428573,
+    "ocrRawText" : "市城市规划研究院\n罗建国\n高级工程师\nT 0731-0000 2727\nF 0731-0000 2828\nluo.jianguo@example.cn\n长沙市岳麓区岳麓大道 0000号 规划大厦9层",
+    "rotationDegrees" : 270,
+    "textBeforeLocalReview" : "市城市规划研究院\n罗建国\n局级工程帅\nT 0731-0000 2727\nF 0131-0000 2828\nIuojanguo@example.cn\n长沙市岳麓区岳麗大道 0000号 规划大厦9层"
+  },
+  {
+    "emailAlternatives" : [
+
+    ],
+    "fields" : {
+      "address" : "北京市朝阳区建国路0000号 澜庭大厦 18层",
+      "company" : "澜庭国际酒店集团",
+      "email" : "muqing.zhou@example.com",
+      "fax" : "01000007777",
+      "jobTitle" : "市场总监 / Marketing Director",
+      "mobile" : "13600005555",
+      "name" : "周慕青 Zhou Muqing",
+      "phone" : "01000006666",
+      "website" : "https://www.example.com/lanting"
+    },
+    "id" : "TC04-rot270",
+    "meanConfidence" : 0.6,
+    "ocrRawText" : "Lanting International Hotels Group\n澜庭国际酒店集团\n周慕青 Zhou Muqing\nMarketing Director / 市场总监\nMobile： +86 136 0000 5555\nOffice: 010-0000 6666\nFax: 010-0000 7777\nmuqing.zhou@example.com\nwww.example.com/lanting\n北京市朝阳区建国路0000号 澜庭大厦 18层",
+    "rotationDegrees" : 270,
+    "textBeforeLocalReview" : "Lanting International Hotels Group\n澜庭国际酒店集团\n周慕青 Zhou Muqing\nMarketing Director / 市场总监\nMobile： +86 136 0000 5555\nOffice: 010-0000 6666\nFax: 010-0000 7777\nmuqing.zhou@example.com\nwww.example.com/lanting\n北京市朝阳区建国路 0000 号 澜庭大厦 18 层"
+  },
+  {
+    "emailAlternatives" : [
+
+    ],
+    "fields" : {
+      "address" : "武汉市武昌区解放路0000号 仁和医院 门诊楼12层",
+      "company" : "仁和医院",
+      "email" : "shao.huaijin@example.com",
+      "fax" : "02700003939",
+      "jobTitle" : "主任医师 / 教授",
+      "mobile" : "13900003737",
+      "name" : "邵怀瑾",
+      "phone" : "02700003838"
+    },
+    "id" : "TC20-rot270",
+    "meanConfidence" : 0.6,
+    "ocrRawText" : "仁和医院\n邵怀瑾\n主任医师 / 教授\nM 139 0000 3737\nT 027-0000 3838\nF 027-0000 3939\nshao.huaijin@example.com\n武汉市武昌区解放路0000号 仁和医院 门诊楼12层",
+    "rotationDegrees" : 270,
+    "textBeforeLocalReview" : "仁和医院\n邵怀瑾\n主任医师 / 教授\nM 139 0000 3737\nT 027-0000 3838\nF 027-0000 3939\nshao.huaijin@example.com\n武汉市武昌区解放路 0000 号 仁和医院 门诊楼 12层"
+  },
+  {
+    "emailAlternatives" : [
+
+    ],
+    "fields" : {
+      "address" : "深圳市南山区科苑南路0000号8栋 1201",
+      "company" : "星澜科技（深圳）有限公司",
+      "email" : "chen.yizhou@example.com",
+      "jobTitle" : "产品总监",
+      "mobile" : "13800001234",
+      "name" : "陈亦舟",
+      "phone" : "075500005678",
+      "website" : "https://www.example.com"
+    },
+    "id" : "TC01-rot270",
+    "meanConfidence" : 0.5555556,
+    "ocrRawText" : "星澜科技（深圳）有限公司\nSHENZHEN XINGLAN TECHNOLOGY CO.， LTD.\n产品总监 陈亦舟\nMoblle 138 0000 1234\nTel: 0755-0000 5678\nE-mail: Chen.Yizhou@example.com\nwww.example.com\n深圳市南山区科苑南路0000号8栋 1201\n让数据流动",
+    "rotationDegrees" : 270,
+    "textBeforeLocalReview" : "星澜科技（深圳）有限公司\nSHENZHEN XINGLAN TECHNOLOGY CO.， LTD.\n产品总监 陈亦丹\nMoblle 138 0000 1234\nTel: 0755-0000 5678\nE-mail: Chen.Yizhou@example.com\nwww.example.com\n深圳市南山区科苑南路0000号8栋 1201\n让数据流动"
+  }
+]

@@ -36,7 +36,7 @@ final class CardScannerViewModel {
     // MARK: 依赖
 
     private let pipeline: CardScanPipeline
-    @ObservationIgnored private var activeTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var activeTask: Task<Void, Never>?
 
     /// 每次扫描的世代号。取消 / 重新扫描会自增，旧任务据此放弃一切状态写入，
     /// 避免「陈旧任务在结束时把新一轮扫描的 isProcessing 改坏」这类竞态。
@@ -55,6 +55,7 @@ final class CardScannerViewModel {
         let currentRun = runID
 
         isProcessing = true
+        failure = nil
         draft = nil
         detectedQuad = nil
         stage = .detecting
@@ -102,6 +103,7 @@ final class CardScannerViewModel {
         let currentRun = runID
 
         isProcessing = true
+        failure = nil
         draft = nil
         detectedQuad = nil
         stage = .detecting
@@ -130,7 +132,7 @@ final class CardScannerViewModel {
 
                 self.stage = .extracting
                 let fields = self.pipeline.extract(ocr.rawText)
-                let draft = self.pipeline.makeDraft(
+                let draft = await self.pipeline.makeDraft(
                     originalImage: image,
                     outcome: outcome,
                     ocr: ocr,
@@ -138,6 +140,7 @@ final class CardScannerViewModel {
                     source: source
                 )
 
+                guard !Task.isCancelled, self.runID == currentRun else { return }
                 self.stage = .ready
                 self.draft = draft
                 self.isProcessing = false
@@ -221,5 +224,8 @@ final class CardScannerViewModel {
         activeTask = nil
         runID &+= 1
         isProcessing = false
+        detectedQuad = nil
+        stage = .detecting
+        failure = nil
     }
 }

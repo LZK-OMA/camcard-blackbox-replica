@@ -19,6 +19,32 @@ bash Scripts/verify_mac.sh
 - 仅跑 UI 可在 Xcode 选择 CamCardAppUITests 后按 ⌘U。仅跑评测用 `bash Scripts/run_evaluation.sh --strict`。不要为对照评测重新生成图片。
 - UI 自动化使用独立临时测试库。首次启动参数 -uiTestResetData 只清理 CamCardUITestData，重启参数 -uiTestResumeData 复用该库。手工测试不要加这两个参数。
 
+## 反馈专项检查
+
+在已启动的专用 iOS 18 模拟器上运行以下命令。五组相册测试按最新加入的照片顺序选择。每组会重置隔离测试库，先保存该组结果和图片证据再继续。请保持默认排序，执行期间不要再导入其他图片。联系人测试只检查权限判断分支，不读写通讯录。
+
+```bash
+export SIMULATOR_UDID="专用模拟器的实际 UDID"
+bash Scripts/verify_photos.sh --name
+bash Scripts/verify_photos.sh --exceptions
+bash Scripts/verify_photos.sh --orientation
+bash Scripts/verify_photos.sh
+bash Scripts/verify_photos.sh --regression
+bash Scripts/run_simulator_evaluation.sh
+bash Scripts/verify_contact_permissions.sh
+bash Scripts/run_evaluation.sh --strict --strict-e2e
+```
+
+- `--name` 只在临时目录生成侧放 TC01，检查校对页的“陈亦舟”、公司、职位、号码、邮箱和重启后详情。`--orientation` 使用第四轮 TC14 失败样本，检查职位、传真、邮箱、地址和方向。两者分开取证。
+- `--exceptions` 对首次读取注入延迟或坏数据，分别验证取消、切后台和解码失败后重选。另做真实大图测试。
+- 默认相册专项核对 TC04、TC07、TC14、TC20 的自动姓名与邮箱，检查 TC14 和 TC20 没有旧误读的备选按钮。TC04 还要修改传真、重启、清空、再重启。在结果包中核对 FaxBeforeScroll、FaxVisible 截图，检查滚动时键盘是否展开、传真按钮是否位于固定保存栏上方。确认后续三张图片也都完成了断言。传真复验走详情底栏的“编辑”，T14 另测“更多操作 → 编辑字段”。
+- 外观检查可在专用模拟器的浅色和深色模式分别运行 T15 及 testPreviewReturnsToSameAppearance。打开 xcresult 的 ListSearchHighlight 和 ListAfterPreview，核对姓名、公司、职位、号码和搜索命中的文字可读，预览返回后外观保持一致。完成后恢复模拟器原始外观。
+- 加 `--regression` 的相册专项检查 synthetic-01 和 synthetic-05 的完整国际号码、网址大小写，以及 TC14 和 TC20 的 90°、180° 副本的公司与邮箱。测试还会把四张旋转副本保存到隔离库，比较相邻卡片间隙两处的背景亮度。打开结果包中的 MixedCardThumbnails 截图，确认每张缩略图完整、文字朝上且位于各自的圆角框内。详情默认显示校正图，分别检查 UprightPreview 和 OriginalPreview 截图。前者应朝上，后者保留导入方向。两项仅在相册专项脚本中启用。
+- `run_simulator_evaluation.sh` 在 iOS 模拟器用 UIKit 和 Vision 逐张处理 30 张标准图，直接调用扫描流程，不经过相册。每次写入独立的 `Reports/RevisionResults/ios-*/`，与 macOS 使用同一标注和评分规则。
+- macOS Vision 还会单独验证 `Fixtures/Regression` 下 10 张额外图片。它们不计入标准 30 张或 240 个字段。
+- 常规 UI 套件包含预览关闭后的外观、传真修改与清空后重启、拖动左上角重裁并重新识别，以及清空全部字段后取消和确认恢复。旧库测试使用构造的旧字段结构，真实 1.0 安装升级仍需单独验证。
+- [方向校正实测](RevisionResults/orientation/README.md)记录了用修改前构建保存的旧图片直接升级后的显示效果。旧记录无方向时用 testLegacyCardImagesAreUprightWithoutRewritingFiles 检查，原图与校正图分开读取，文件校验值应不变。
+
 ## 三条输入路径要分别记录
 
 |输入|可验证范围|限制|
@@ -48,7 +74,7 @@ bash Scripts/verify_mac.sh
 
 ## 第二轮代码审查后的复测
 
-仍用上面的 verify_mac.sh。下面是验收条件，目前没有本轮执行结果。建议用同一组样本各做两次，出现异常时保留系统版本、操作顺序和日志。
+仍用上面的 verify_mac.sh。下表为验收条件，最新开发范围见[第六轮记录](RevisionResults/round6/README.md)。建议用同一组样本各做两次，出现异常时保留系统版本、操作顺序和日志。
 
 |场景|自动检查范围|仍需在模拟器里操作|
 |---|---|---|
@@ -59,7 +85,7 @@ bash Scripts/verify_mac.sh
 |R13 识别|TC07 分列候选生成、评分、邮箱候选保护及 30 图 Vision 采证|相册导入 TC07，逐项核对顾清和、单位、手机、座机、传真和邮箱。TC14、TC20 放大原图看字母与点号。候选不一致时核对后再采用。手填或清空后不能被候选覆盖。|
 |R14 恢复与重裁|延迟回调、人工清空保护、恢复确认与取消|清空所有字段再重新识别，确认字段仍为空。点恢复先取消再确认。改动裁剪后先成功识别，再恢复新图对应字段。|
 
-在本次运行的 ocr_results.json 查看 usedColumnLayout、ocrRawText、emailAlternatives 与 fields。usedColumnLayout 为真表示最终采用了按列重排的结果。邮箱备选不会替换自动抽取指标。人工选择的结果从保存后详情的识别记录核对，单独记入复测报告。UI 自动化的测试图、SwiftPM 模拟返回和相册选图分别记录。真实摄像头的启停、拍照闪退和设备中断仍无法由模拟器确认。
+在本次运行的 ocr_results.json 查看 rotationDegrees、usedColumnLayout、textBeforeLocalReview、ocrRawText、emailAlternatives 与 fields。rotationDegrees 为顺时针校正角度。只有自动复读改变了内容才会保存复读前原文。usedColumnLayout 为真表示最终采用了按列重排的结果。邮箱备选不会替换自动抽取指标。人工选择的结果从保存后详情的识别记录核对，单独记入复测报告。UI 自动化的测试图、SwiftPM 模拟返回和相册选图分别记录。真实摄像头的启停、拍照闪退和设备中断仍无法由模拟器确认。
 
 ## 提交前
 

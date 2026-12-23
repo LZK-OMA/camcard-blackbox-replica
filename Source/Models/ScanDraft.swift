@@ -31,12 +31,18 @@ struct RecognitionSnapshot: Codable, Equatable, Sendable {
     let rawText: String
     let confidence: Float
     let fields: ParsedCardFields
+    // 旧版记录没有以下键，解码后保持 nil。
+    var textBeforeLocalReview: String?
+    var usedColumnLayout: Bool?
+    var rotationDegrees: Int?
 }
 
 struct ScanEvidence: Codable, Equatable, Sendable {
     let initial: RecognitionSnapshot
     var latest: RecognitionSnapshot
     var cropChanged: Bool
+    /// 新校正图已按文字方向旋转。旧记录缺少此键，读取时再校正。
+    var processedImageIsUpright: Bool?
 }
 
 // MARK: - 扫描阶段

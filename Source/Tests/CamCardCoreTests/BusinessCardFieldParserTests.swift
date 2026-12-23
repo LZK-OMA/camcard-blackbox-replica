@@ -340,3 +340,24 @@ extension BusinessCardFieldParserTests {
         XCTAssertEqual(parsed.fax, "02500001010")
     }
 }
+
+extension BusinessCardFieldParserTests {
+    func testInternationalNumbersWithMixedWidthPunctuation() {
+        for number in ["+1 （415） 555-0123", "+1（415）555-0123", "＋１（４１５）５５５-０１２３",
+                       "＋1\n（415）\n555-0123", "+1 (415） 555-0123", "+1 (415) 555-0123"] {
+            let fields = BusinessCardFieldParser.parse(rawText: "Mobile \(number)")
+            XCTAssertEqual(fields.mobile, "+14155550123", number)
+        }
+        let fields = BusinessCardFieldParser.parse(rawText:
+            "Mobile （415）555-0123\nOffice: ＋1（415）555-0198\nFax: +1（312）555-0187")
+        XCTAssertEqual(fields.mobile, "4155550123")
+        XCTAssertEqual(fields.phone, "+14155550198")
+        XCTAssertEqual(fields.fax, "+13125550187")
+    }
+
+    func testStandaloneDomainMustAppearOutsideEmail() {
+        let email = "hello@team.example"
+        XCTAssertNil(BusinessCardFieldParser.parse(rawText: email).website)
+        XCTAssertEqual(BusinessCardFieldParser.parse(rawText: email + "\nteam.example").website, "https://team.example")
+    }
+}

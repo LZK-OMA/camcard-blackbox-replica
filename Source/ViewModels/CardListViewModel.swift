@@ -85,8 +85,11 @@ final class CardListViewModel {
         let company: String?
         let jobTitle: String?
         let primaryNumber: String?
+        let phones: [String]
+        let emails: [String]
         let tags: [String]
         let thumbnailPath: String?
+        let thumbnailAdjustment: CardImageAdjustment
     }
 
     /// 导航路由值：`==` / `hash` 只使用 UUID，绝不访问 SwiftData 属性。
@@ -157,8 +160,11 @@ final class CardListViewModel {
             primaryNumber: [card.mobile, card.phone]
                 .compactMap { $0 }
                 .first { !$0.isEmpty },
+            phones: [card.mobile, card.phone, card.fax].flatMap(ContactValues.phones),
+            emails: ContactValues.emails(card.email),
             tags: card.tags,
-            thumbnailPath: card.processedImageFilename ?? card.originalImageFilename
+            thumbnailPath: card.processedImageFilename ?? card.originalImageFilename,
+            thumbnailAdjustment: card.correctedImageAdjustment
         )
     }
 

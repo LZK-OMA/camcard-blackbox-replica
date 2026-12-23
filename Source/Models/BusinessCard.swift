@@ -369,7 +369,7 @@ final class BusinessCard {
         return result
     }
 
-    private static func pinyinVariants(for text: String) -> [String] {
+    static func pinyinVariants(for text: String) -> [String] {
         guard containsCJK(text) else { return [] }
 
         let latin = text
