@@ -1,117 +1,83 @@
-# 名片全能王（CamCard Clone）
+# 名片全能王（CamCard Clone）· 1.1（构建 2）
 
-使用 SwiftUI、SwiftData 和 Vision 实现离线名片扫描、校对、检索和联系人导出。最低部署版本为 iOS 17.4。
+移动应用开发课程作业。用 SwiftUI、SwiftData 和 Vision 在 iPhone 上离线扫描名片，校对识别结果，按姓名、号码或标签找回联系人，并导出到通讯录或分享 vCard。最低支持 iOS 17.4。
 
-## 期末提交 · 1.1（构建 2）
+[期末修订与回归验证报告](Reports/Final/CamCard%20期末修订与回归验证报告.pdf) · [六轮记录与冻结清单](Reports/Final/README.md) · [第六轮验收矩阵](Reports/RevisionResults/dsh-20261223-105229-NOlpO3/ReferenceTestResults.md) · [初交报告](Reports/名片全能王复刻报告.pdf)
 
-[期末修订与回归验证报告](Reports/Final/CamCard%20期末修订与回归验证报告.pdf) · [冻结说明与证据索引](Reports/Final/README.md) · [初交报告](Reports/名片全能王复刻报告.pdf)
+## 期末结果
 
-业务代码于 2026 年 12 月 23 日冻结。第六轮独立复测使用 Xcode 16.0 和 iOS 18.0 的 iPhone 16 Pro 模拟器。
+业务代码于 2026 年 12 月 23 日冻结。以下结果来自期末报告第 8–11 页及第六轮独立复测记录。测试环境为 macOS 15.5、Xcode 16.0 和运行 iOS 18.0 的 iPhone 16 Pro 模拟器。
 
-| 项目 | 第六轮结果 |
+| 验证范围 | 第六轮结果 | 说明 |
+| --- | --- | --- |
+| [自动化测试](Reports/Final/Tests/current-104-test-names.txt) | **104/104 通过** | SwiftPM 逻辑 67 项、macOS Vision 8 项、常规界面 24 项、系统相册 5 项。保留上轮 99 项，[新增 5 项](Reports/Final/Tests/new-5-test-names.txt) |
+| [课程场景 T01–T20](Reports/RevisionResults/dsh-20261223-105229-NOlpO3/ReferenceTestResults.md) | **18 项通过，2 项部分验证** | T03 相机权限、T04 拍摄均已验证模拟流程，真机权限、取景、闪光灯及硬件中断待测 |
+| [修订规格 R1–R15](Reports/Revision-SDD.md) | **12 项通过，3 项部分验证** | R1 缺真机相机验证，R2 缺双卡连续删除三轮人工验证及真机复测，R9 缺真实大图加载中取消的人工验证 |
+| [同学反馈](Reports/RevisionResults/dsh-20261223-105229-NOlpO3/PeerFeedbackVerification.md) | **10 项已解决，3 项部分解决，2 项设计保留** | 搜索历史未实现，拍摄和删除闪退仍需真机复现。保留完整姓名输入和名片夹入口 |
+
+### 识别结果如何计算
+
+[固定集](Fixtures/Images/)有 30 张合成名片，每张按[标注](ground_truth.json)核对姓名、公司、职位、手机、办公电话、邮箱、网址和地址。**240/240** 表示归一化后 219 个有值字段和 21 个应为空的字段全部匹配。传真另计 **30/30**，其中 9 个有值、21 个为空。
+
+| 从图片到字段（不含人工校对） | 初交 | 首轮复测 | 第六轮复测 |
+| --- | ---: | ---: | ---: |
+| 匹配字段数 | [229/240](Fixtures/Results/metrics.json) | [235/240](Reports/Final/OCR/first-review.json) | [240/240](Reports/Final/OCR/round1/metrics.json) |
+| 八字段宏平均 F1 | 96.24% | 97.81% | 100% |
+
+第六轮在 [macOS](Reports/Final/OCR/round1/AccuracyReport.md) 上运行三次，在 [iOS 模拟器](Reports/Final/OCR/ios-round1/AccuracyReport.md) 上运行一次，四次字段分数相同。直接输入标注原文的解析测试单独计分。两端的 OCR 原文仍有标点、空白和换行等差异。
+
+重复运行不增加样本数，[14 条补充输入](Reports/Final/OCR/extra-round6.json)另列。固定集结果无法推算陌生名片或真机拍照的识别率。课程指定样本和锁定版本的原版 App 逐卡输出尚缺，完整行为等价性仍待验证。
+
+## 运行与体验
+
+1. 在 Mac 上用 Xcode 打开 `CamCardApp.xcodeproj`，选择 `CamCardApp` 和 iOS 17.4 或更新的 iPhone 模拟器，按 ⌘R。
+2. 将 [TC01.png](Fixtures/Images/TC01.png) 拖入模拟器照片库。从名片夹进入扫描页，选择「从相册导入」→「使用照片」，即可运行图像校正和 Vision OCR。无摄像头时也可选「使用示例名片」，这条路径使用预置文字。
+3. 在校对页修改姓名并清空邮箱，点「手动调整名片边角」，拖动一个角点后完成，再点「重新识别」。检查姓名和空邮箱是否保留。
+4. 保存后回到名片夹，打开新卡，展开「识别原文与校对记录」，对照自动字段与保存结果。重启应用后可再次核对图片和字段。
+
+| 可继续试用的样本 | 操作与预期结果 |
 | --- | --- |
-| 自动化 | 104 项全部通过，保留上轮 99 项，新增 5 项 |
-| OCR | 30 张合成名片的 240 个字段与标注一致，传真另计 30/30 |
-| 课程场景 | 18 项通过，T03、T04 部分验证。真机测试暂缓 |
-| 修订规格 | 12 项通过，R1、R2、R9 部分验证 |
+| [TC04 · 传真](Fixtures/Images/TC04.png) | 修改传真并保存，重启后再清空。手机和办公电话保持不变 |
+| [TC07 · 竖排](Fixtures/Images/TC07.png) | 查看按列重排后的识别记录，核对姓名「顾清和」和公司「明道律师事务所」 |
+| [TC08 · 双手机号](Fixtures/Images/TC08.png) | 保存后搜索第二个号码 `13800001313` 可找到名片，跨号码拼接的 `121213800` 应无结果 |
 
-## 运行与复测
+## 1.1 的主要功能
 
-用 Xcode 打开 `CamCardApp.xcodeproj`，选择 `CamCardApp` 和 iOS 模拟器运行。可从系统相册导入 `Fixtures/Images` 中的名片。自动化测试使用独立模拟器，按[模拟器验证指南](Reports/Mac-Verification.md)设置 `SIMULATOR_UDID` 后，在项目根目录执行 `bash Scripts/verify_mac.sh`。
+- **采集与校正**　支持相机拍摄、重拍、失败重试和相册导入。自动检测边界并校正透视，检测失败时沿用原图。新建时可拖动四角或四条边的中点，过小或自交的选区无法提交。
+- **识别与复核**　支持中英文、方向校正、竖排按列重排及局部复读。对侧向、低置信度的中文姓名，只有两次局部读数一致、邮箱用户名与候选全拼匹配且其他字段不变等条件都满足时才自动更正。证据不足时保留初读，交由用户校对。
+- **人工校对**　八个主字段和传真均可编辑或清空。重裁后会提示旧结果已过期，重新识别只更新未经人工编辑的字段。识别失败仍可手填，恢复最近一次识别结果需确认。
+- **保存与查找**　姓名和公司至少填一项。任一手机号重复，或姓名与公司同时重复时，保存前会提醒。保存后清除筛选并定位新卡，取消扫描时保留原筛选。支持拼音、多关键词、格式化号码搜索、命中高亮、标签筛选和排序。
+- **详情与管理**　默认显示正向校正图，可切换原图并放大。新卡保留首次和最近一次识别记录、置信度及最终字段。可编辑字段、标签和备注，也可确认删除。图片清理失败时只重试已登记且无引用的文件。
+- **系统联动**　支持拨号、邮件和网页跳转。多个电话和邮箱分别导出。iOS 18 模拟器已验证完整和有限授权下写入通讯录，拒绝授权后仍可分享 `.vcf` 文件。
 
-[修订规格](Reports/Revision-SDD.md) · [开发记录](Reports/Revision-Log.md) · [评测脚本](Scripts/README.md)
+本次作业聚焦单张名片的采集和管理。保存后返回名片夹，详情页可编辑字段，暂不支持重拍覆盖已有名片。批量扫描、云同步、会员及企业 CRM 不在本次范围内。升级测试使用较早的 1.1 构建，尚未验证从实际 1.0 安装包升级。
 
-## 端到端闭环
+## 在 Mac 上复测
 
+在安装完整 Xcode 和 Python 3 的 Mac 上，从项目根目录执行以下命令。建议使用已启动的专用 iOS 18 模拟器。
+
+```bash
+xcrun simctl list devices available
+export SIMULATOR_UDID="替换为专用模拟器的 UDID"
+bash Scripts/verify_mac.sh
 ```
-名片夹（搜索 / 标签 / 空态）
-  → AVFoundation 相机预览拍摄 / PhotosPicker 相册选图
-  → 名片区域检测 + 透视校正 + Vision OCR
-  → BusinessCardFieldParser 字段抽取
-  → 人工校对页 Human-in-the-Loop（8 个核心字段与传真可编辑 / 清空 / 二次确认）
-  → 图片写入沙盒 + SwiftData 持久化
-  → 名片夹自动刷新
-  → 详情页（电话 / 邮件 / Safari / 标签 / 备注 / 删除 / vCard / 通讯录）
-```
 
-## 目录结构
+常规脚本运行逻辑测试、macOS Vision 评测和常规 UI 测试，默认仅对解析层启用严格检查。要复核期末结果，还需分开执行以下检查，具体操作见[模拟器验证指南](Reports/Mac-Verification.md)。
 
-| 路径 | 作用 |
-| --- | --- |
-| `Source/Views/CardListView.swift` | 名片夹首页：搜索、标签筛选、排序、空态、卡片列表、扫描悬浮入口 |
-| `Source/Views/CameraCaptureView.swift` | AVFoundation 实时取景、相机权限引导、闪光灯、拍摄、重拍、相册切换 |
-| `Source/Views/CardScannerView.swift` | 扫描流程协调器：相机/相册取图、流水线进度、自动 push 校对页 |
-| `Source/Views/CardCorrectionView.swift` | **核心考点**：人工校对 8 个核心字段及传真、置信度提示、重复检测、图片落盘保存 |
-| `Source/Views/CardDetailView.swift` | 详情：原图/校正图、全部字段、标签增删、备注编辑、系统联动、导出、删除 |
-| `Source/Views/Components/` | 缩略图异步加载、流式标签布局、全屏缩放预览、分享面板、Toast、字段行 |
-| `Source/ViewModels/` | 五个页面的 MVVM ViewModel（含 `CameraCaptureViewModel`） |
-| `Source/Services/CameraCaptureService.swift` | AVCaptureSession 配置/启停、单张拍照、闪光灯能力检测 |
-| `Source/Services/CardScanPipeline.swift` | Vision 文本识别 + 矩形检测 + `CIPerspectiveCorrection` + 解析器桥接 |
-| `Source/Services/SampleCardFactory.swift` | 模拟拍摄的示例名片图（TC01）与 OCR 原文 |
-| `Source/Services/CardStore.swift` | 应用级数据源：图片与 SwiftData 的事务边界、标签/备注/删除 |
-| `Source/Services/ContactExporter.swift` | vCard 3.0 生成（75 字节折行、vCard 转义）+ 临时 `.vcf` + Contacts 写入 |
-| `Source/Services/CardRepository.swift` | 既有仓库：搜索、标签筛选、排序、持久化 |
-| `Source/Services/CardImageFileManager.swift` | 既有图片文件仓库：只保存相对路径 |
-| `Source/Models/BusinessCard.swift` | 既有 SwiftData 实体 |
-| `Source/CamCardCore/` | 既有纯本地字段解析器（测试通过） |
-| `Source/App/` | `@main` 入口、依赖容器、根视图、Info.plist 权限模板 |
-| `Source/Preview/` | Mock 数据与 Xcode Preview 入口 |
+- **双层评分**　运行 `bash Scripts/run_evaluation.sh --strict --strict-e2e`，同时检查解析和端到端指标。
+- **iOS 图片评测**　运行 `bash Scripts/run_simulator_evaluation.sh`，直接处理固定集图片，跳过系统相册选择器。
+- **系统相册**　先运行 `bash Scripts/verify_photos.sh`，再分别加上 `--regression`、`--exceptions`、`--orientation`、`--name` 运行其余四组。各组会重置隔离测试库，测试期间请勿另行导入照片。
 
-## 关键设计
-
-### Human-in-the-Loop
-- 校对页同时服务「扫描新建」与「详情编辑」。
-- 姓名 / 公司至少一个非空；保存按钮保持可用，但校验失败只展示行内错误，不写库。
-- 新建时若手机号或「姓名 + 公司」重复，先弹出二次确认，确认后才保存。
-- 空字段提交时写为 `nil`，由 `BusinessCard.sanitize()` 统一清洗。
-- 保存流程：原图/校正图先写入 `Documents/Cards/<uuid>/`，再写 SwiftData；任一步失败会清理已写图片。
-
-### 相机拍摄（功能二）
-- `CameraCaptureView` 使用 `AVCaptureVideoPreviewLayer` 实时取景，背面广角相机、会话预设 `.photo`。
-- `CameraCaptureService` 在专用串行队列上配置/启停 session，并处理照片输出；主线程只负责 UI 状态。
-- `CameraCaptureViewModel` 管理权限状态机：
-  - 未决定 → 系统权限弹窗；
-  - 已授权 → 启动预览；
-  - 已拒绝 → 友好说明 + 「去设置」+「从相册导入」+「使用示例名片」；
-  - 无摄像头（模拟器）→ 直接降级到相册/示例名片，不弹无意义的权限框。
-- 支持闪光灯自动/开/关、拍摄、拍后「重拍 / 使用照片」、任意状态切换系统相册。
-- 拍摄或选图完成后，`CardScannerView` 统一驱动 `CardScanPipeline`，再 push `CardCorrectionView`。
-- 真机首次使用前必须配置 `NSCameraUsageDescription`。
-
-### OCR 与区域校正
-- `VNDetectRectanglesRequest` 取最大矩形，`CIPerspectiveCorrection` 校正；检测失败自动降级为原图。
-- `VNRecognizeTextRequest` 使用 `.accurate` + `zh-Hans`/`en-US`，按阅读顺序合并文本行。
-- 所有重型图像处理在 `Task.detached` 中执行，主线程只推进状态。
-- 模拟器没有摄像头时，可使用 TC01 示例名片走同一条校对/保存链路；示例字段仍由同一个 `BusinessCardFieldParser` 解析。
-
-### 数据与刷新
-- `CardStore` 是唯一写入入口，每次写操作后递增 `revision`。
-- 名片夹监听 `revision` 自动刷新，扫描页关闭后也会 reload。
-- 列表/详情图片通过 `ImageIO` 降采样并 `NSCache`，避免大图反复解码。
-
-### 系统联动
-- 电话 → `tel://`
-- 邮箱 → `mailto:`
-- 网址 → Safari (`openURL`)
-- 分享 → `.vcf` 写入 `tmp/Exports/`，通过 `UIActivityViewController` 分享
-- 导出联系人 → `CNContactStore`（需要 `NSContactsUsageDescription`）
-
-## 目录总览
+## 项目文件
 
 | 目录 | 内容 |
 | --- | --- |
-| `Source/App/` `Source/Models/` `Source/Services/` `Source/ViewModels/` `Source/Views/` `Source/Common/` `Source/` `Source/Preview/` `Source/Diagnostics/` | 源码与工程（Xcode / SwiftPM 构建路径） |
-| `Fixtures/` | 30 张评测图片、OCR 夹具、评测结果与指标 |
-| `Scripts/` | 图片生成、评测、图表、报告转换脚本 |
-| `Reports/` | 项目报告（md/pdf）、AccuracyReport、图表、spec.md、prompt.txt |
-| `Assets/` | UI Golden 截图、演示视频 |
-
-## 第一次作业验证记录（不代表本轮结果）
-
-- 既有解析器测试：`swift test --disable-sandbox` → 12/12 通过。
-- 全量 iOS 源码在 `-strict-concurrency=complete` 下类型检查通过（使用 `swiftc -typecheck`，未运行 `xcodebuild`）。
-- 数据链路端到端自检（示例图 → 图片落盘 → SwiftData 保存 → 搜索/标签/备注 → vCard → 编辑 → 删除）全部通过。
-- 相机取景、权限弹窗、闪光灯与真实拍摄需要在真机验证；模拟器会自动进入「无可用相机」降级页，仍可用相册或示例名片走通后续流程。
+| [Source](Source/) | SwiftUI 界面与 MVVM、[扫描与识别](Source/Services/CardScanPipeline.swift)、[字段解析](Source/CamCardCore/BusinessCardFieldParser.swift)、[人工校对](Source/ViewModels/CardCorrectionViewModel.swift)、SwiftData 存储及导出 |
+| [Source/Tests](Source/Tests/) · [Source/CamCardAppUITests](Source/CamCardAppUITests/) | 逻辑、图像评测及界面自动化测试 |
+| [Fixtures](Fixtures/) · [Scripts](Scripts/) | 标准图、旋转及合成回归样本、初交指标、[评分脚本](Scripts/evaluate.py)和复测工具 |
+| [Reports/Final](Reports/Final/) | 期末报告、冻结校验清单、测试名称和 OCR 数据。公开清单核验 140 个项目文件，另行更新的首页 README 未计入 |
+| [Reports/RevisionResults](Reports/RevisionResults/) | 各轮开发和独立复测记录节选，另见[开发记录](Reports/Revision-Log.md) |
+| [Assets](Assets/) | 演示视频与历史截图。下方截图来自初交版本，期末界面对照见报告第 12 页 |
 
 ## 第一次作业截图
 
@@ -123,4 +89,4 @@
 | --- | --- |
 | ![校对](Assets/Screenshots/04-correction.png) | ![详情](Assets/Screenshots/05-detail.png) |
 
-> 相机页需要真机取景，未附模拟器截图；模拟器会显示「当前设备没有可用相机」并提供相册 / 示例名片入口。
+> 相机取景需要真机。模拟器无摄像头时会提供相册和示例名片入口。
