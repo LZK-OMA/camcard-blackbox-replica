@@ -1,0 +1,32 @@
+3 container 编辑名片
+5 标题 Description: 编辑名片
+11 文本 Description: AI高精度识别, 保存后提交AI高精度识别
+12 转换 Description: AI高精度识别, 保存后提交AI高精度识别, Value: 0
+13 文本 Description: 识别语言
+14 文本 Description: 英语, 简体中文, 繁体中文
+17 文本输入区 (settable) Value: 测试改名
+19 container Secondary Actions: Cancel, 删除
+20 按钮 Description: 手机, 删除
+21 文本输入区 (settable) Value: 13800001234, 删除
+23 container Secondary Actions: Cancel, 删除
+24 按钮 Description: 工作电话, 删除
+25 文本输入区 (settable) Value: 075500005678, 删除
+27 container Secondary Actions: Cancel, 删除
+28 按钮 Description: 工作邮箱, 删除
+29 文本输入区 Secondary Actions: Cancel, 删除
+31 container Secondary Actions: Cancel, 删除
+32 文本 Description: 公司, 职位, 删除
+33 文本输入区 (settable) Value: 星澜科技(深圳)有限公司, 删除
+35 文本输入区 (settable) Value: 产品总监, 删除
+37 container Secondary Actions: Cancel, 删除
+38 文本 Description: 公司, 删除
+39 文本输入区 (settable) Value: SHENZHEN XINGLAN TECHNOLOGY CO., LTD., 删除
+41 container Secondary Actions: Cancel, 删除
+42 按钮 Description: 首页, 删除
+43 文本输入区 (settable) Value: www.example.com, 删除
+45 container Secondary Actions: Cancel, 删除
+46 按钮 Description: 公司地址, 删除
+47 文本输入区 (settable) Value: 中国 深圳市 南山区科苑南路 0000 号 8 栋 1201 , 删除
+49 container Secondary Actions: Cancel, 删除
+50 按钮 Description: 公司地址, 删除
+51 文本输入区 (settable) Value: 让数据流动 , 删除

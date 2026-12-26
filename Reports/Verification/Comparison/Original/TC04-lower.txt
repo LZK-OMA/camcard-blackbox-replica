@@ -1,0 +1,16 @@
+3 container 编辑名片
+5 标题 Description: 编辑名片
+11 container Secondary Actions: Cancel, 删除
+12 文本 Description: 公司, 职位, 删除
+13 文本输入区 (settable) Value: 澜庭国际酒店集团, 删除
+15 文本输入区 (settable) Value: Marketing Director, 删除
+17 container Secondary Actions: Cancel, 删除
+18 文本 Description: 公司, 职位, 删除
+19 文本输入区 (settable) Value: Lanting nternational Hotels Group, 删除
+21 文本输入区 (settable) Value: 市场总监, 删除
+23 container Secondary Actions: Cancel, 删除
+24 按钮 Description: 首页, 删除
+25 文本输入区 (settable) Value: www.example.com/lanting, 删除
+27 container Secondary Actions: Cancel, 删除
+28 按钮 Description: 公司地址, 删除
+29 文本输入区 (settable) Value: 中国 北京市 朝阳区建国路 0000 号澜庭大厦 18 层 , 删除

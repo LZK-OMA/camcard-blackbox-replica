@@ -1,0 +1,29 @@
+3 container 编辑名片
+5 标题 Description: 编辑名片
+11 文本 Description: AI高精度识别, 保存后提交AI高精度识别
+12 转换 Description: AI高精度识别, 保存后提交AI高精度识别, Value: 0
+13 文本 Description: 识别语言
+14 文本 Description: 英语, 简体中文, 繁体中文
+17 文本输入区 (settable) Value: 韩沐
+19 container Secondary Actions: Cancel, 删除
+20 按钮 Description: 手机, 删除
+21 文本输入区 (settable) Value: 13800003333, 删除
+23 container Secondary Actions: Cancel, 删除
+24 按钮 Description: 工作电话, 删除
+25 文本输入区 (settable) Value: 076900003434, 删除
+27 container Secondary Actions: Cancel, 删除
+28 按钮 Description: 工作电话, 删除
+29 文本输入区 (settable) Value: 076900003636, 删除
+31 container Secondary Actions: Cancel, 删除
+32 按钮 Description: 工作传真, 删除
+33 文本输入区 (settable) Value: 076900003535, 删除
+35 container Secondary Actions: Cancel, 删除
+36 按钮 Description: 工作邮箱, 删除
+37 文本输入区 (settable) Value: han.mu@example.com, 删除
+39 container Secondary Actions: Cancel, 删除
+40 文本 Description: 公司, 职位, 删除
+41 文本输入区 (settable) Value: 恒锐精密制造(东莞)有限公司, 删除
+43 文本输入区 (settable) Value: 采购主管, 删除
+45 container Secondary Actions: Cancel, 删除
+46 按钮 Description: 公司地址, 删除
+47 文本输入区 (settable) Value: 中国 东莞市 长安镇振安路 0000 号恒锐工业园 A 栋 , 删除

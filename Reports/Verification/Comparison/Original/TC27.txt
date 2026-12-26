@@ -1,0 +1,30 @@
+3 container 编辑名片
+5 标题 Description: 编辑名片
+11 文本 Description: AI高精度识别, 保存后提交AI高精度识别
+12 转换 Description: AI高精度识别, 保存后提交AI高精度识别, Value: 0
+13 文本 Description: 识别语言
+14 文本 Description: 英语, 简体中文, 繁体中文
+17 文本输入区 (settable) Value: 许星野
+19 container Secondary Actions: Cancel, 删除
+20 按钮 Description: 手机, 删除
+21 文本输入区 (settable) Value: 13800004646, 删除
+23 container Secondary Actions: Cancel, 删除
+24 按钮 Description: 工作电话, 删除
+25 文本输入区 (settable) Value: 02100004747, 删除
+27 container Secondary Actions: Cancel, 删除
+28 按钮 Description: 工作邮箱, 删除
+29 文本输入区 (settable) Value: xingye_xu2024@example.com, 删除
+31 container Secondary Actions: Cancel, 删除
+32 文本 Description: 公司, 职位, 删除
+33 文本输入区 (settable) Value: 潮汐音乐, 删除
+35 文本输入区 (settable) Value: 艺人经纪, 删除
+37 container Secondary Actions: Cancel, 删除
+38 文本 Description: 公司, 职位, 删除
+39 文本输入区 (settable) Value: Tidal Music, 删除
+41 文本输入区 (settable) Value: Artist Manager, 删除
+43 container Secondary Actions: Cancel, 删除
+44 按钮 Description: 首页, 删除
+45 文本输入区 (settable) Value: www.example.com/tidal, 删除
+47 container Secondary Actions: Cancel, 删除
+48 按钮 Description: 公司地址, 删除
+49 文本输入区 (settable) Value: 中国 上海市 徐汇区衡山路 0000 号 4 楼 , 删除

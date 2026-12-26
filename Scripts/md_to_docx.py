@@ -7,7 +7,7 @@ md_to_docx.py — 将本项目的 Markdown 报告转换为排版良好的 Word �
 
 用法：
   python3 Scripts/md_to_docx.py \
-      --input Reports/CamCard_Replication_Report.md \
+      --input Reports/Initial/CamCard_Replication_Report.md \
       --output .build/report/CamCard_Replication_Report.docx
 """
 

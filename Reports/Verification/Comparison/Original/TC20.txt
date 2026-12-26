@@ -1,0 +1,26 @@
+3 container 编辑名片
+5 标题 Description: 编辑名片
+11 文本 Description: AI高精度识别, 保存后提交AI高精度识别
+12 转换 Description: AI高精度识别, 保存后提交AI高精度识别, Value: 0
+13 文本 Description: 识别语言
+14 文本 Description: 英语, 简体中文, 繁体中文
+17 文本输入区 (settable) Value: 邵怀瑾
+19 container Secondary Actions: Cancel, 删除
+20 按钮 Description: 手机, 删除
+21 文本输入区 (settable) Value: 13900003737, 删除
+23 container Secondary Actions: Cancel, 删除
+24 按钮 Description: 工作电话, 删除
+25 文本输入区 (settable) Value: 02700003838, 删除
+27 container Secondary Actions: Cancel, 删除
+28 按钮 Description: 工作传真, 删除
+29 文本输入区 (settable) Value: 02700003939, 删除
+31 container Secondary Actions: Cancel, 删除
+32 按钮 Description: 工作邮箱, 删除
+33 文本输入区 (settable) Value: shao.huaijin@example.com, 删除
+35 container Secondary Actions: Cancel, 删除
+36 文本 Description: 公司, 职位, 删除
+37 文本输入区 (settable) Value: 仁和医院, 删除
+39 文本输入区 (settable) Value: 主任医师 教授, 删除
+41 container Secondary Actions: Cancel, 删除
+42 按钮 Description: 公司地址, 删除
+43 文本输入区 (settable) Value: 中国 武汉市 武昌区解放路 0000 号仁和医院门诊楼 12 层 , 删除

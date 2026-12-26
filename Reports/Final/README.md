@@ -1,49 +1,46 @@
-# CamCard 1.1（构建 2）冻结说明与证据索引
+# CamCard 1.1 · 期末报告与复核资料
 
-[阅读期末报告](CamCard%20期末修订与回归验证报告.pdf) · [初交 PDF](../名片全能王复刻报告.pdf) · [初交 Markdown](../CamCard_Replication_Report.md)
+[期末修订与回归验证报告 PDF](CamCard%20期末修订与回归验证报告.pdf) · [可编辑 Word](CamCard%20期末修订与回归验证报告.docx)
 
-本目录保留第六轮回归的可公开材料。报告中的 ZIP 摘要对应本地冻结包。GitHub 直接提供项目文件、报告和选取的评测数据。可编辑文档、压缩包、设备日志、通讯录与应用数据库均保留在本地。
+业务版本于 2026 年 12 月 23 日冻结。12 月 26 日整理报告与附件，并在 iOS 18.0 模拟器上核对额外 14 条输入，输出与第六轮存档逐字节一致。第六轮自动化和固定集原始数据保留。12 月 26–27 日另做原版对照，复刻版 iOS 固定集重跑后每张自动字段均与第六轮一致。
 
-## 版本核对
+[AI 协作过程与提示词](../AI-Collaboration/README.md) · [原版对照表](../Verification/Reference.md) · [测试范围与限制](../Verification/Pending.md)
 
-原始快照含 141 项。公开仓库的[冻结清单](Freeze/project.sha256)保留其中 140 项的原始摘要，首页 README 随版本更新，单独排除。[补充清单](supplement.sha256)记录本次整理的三处变化及一个新增文件。
+## 按报告页码查阅
 
-| 文件 | 整理内容 |
-| --- | --- |
-| `.gitignore` | 排除复测生成的临时目录和输出文件 |
-| [脚本说明](../../Scripts/README.md) | 说明评分选项及竖排样本的验证结果 |
-| [夹具生成工具](../../Scripts/generate_fixtures.py) | 仅更新开头的使用说明，移除个人环境路径 |
-| [extra.swift](../RevisionResults/round5/extra.swift) | 补入第五轮原始诊断工具，独立于应用和标准测试 |
-
-在仓库根目录执行以下命令。第一条按文件路径优先采用补充清单，核对 137 项未变文件、3 项更新和 1 项新增。第二条核对两份初交原件。
-
-```sh
-awk '!seen[substr($0, 67)]++' Reports/Final/supplement.sha256 Reports/Final/Freeze/project.sha256 | shasum -a 256 -c -
-shasum -a 256 -c Reports/Final/Freeze/original.sha256
-```
-
-如需复核公开仓库的原始版本，请在提交 `8026315` 的独立副本中运行 `shasum -a 256 -c Reports/Final/Freeze/project.sha256`。本地冻结 ZIP 自带完整的 `files.sha256`，解压后可直接运行 `shasum -a 256 -c files.sha256`。
-
-## 六轮记录
-
-| 轮次 | 当轮独立复测 | 对应修订 |
+| 页码 | 内容 | 对照材料 |
 | --- | --- | --- |
-| 1 | 49 通过、1 崩溃、20 未执行，App 构建受阻 | [构建与测试修复](../RevisionResults/FeedbackRecheck.md) |
-| 2 | 78/78，额外样本发现国际区号和方向问题 | [解析与方向](../RevisionResults/Followup.md) |
-| 3 | 86/87，相册测试的滚动手势失败 | [相册与深色显示](../RevisionResults/third-fixes-20261222/README.md) |
-| 4 | 89/89，TC14 旋转副本出现四项误读 | [方向与历史图片](../RevisionResults/orientation/README.md) |
-| 5 | 99/99，TC14 恢复，TC01 侧向姓名误读 | [开发记录](../RevisionResults/round5/README.md) · [验收矩阵](../RevisionResults/dsh-20261223-002210-q2X7e7/ReferenceTestResults.md) |
-| 6 | 104/104，TC01 回归通过 | [开发记录](../RevisionResults/round6/README.md) · [验收矩阵](../RevisionResults/dsh-20261223-105229-NOlpO3/ReferenceTestResults.md) · [同学反馈](../RevisionResults/dsh-20261223-105229-NOlpO3/PeerFeedbackVerification.md) |
+| 1–2 | 项目范围、方法与限制 | [课程要求](../Requirements/README.md) · [AI 协作](../AI-Collaboration/README.md) |
+| 3–5 | 15 条评审反馈 | [复测判定与建议采纳](../Verification/PeerFeedback.md) · [截图](../../Assets/Screenshots/Final/README.md) |
+| 6–8 | 六轮修订、旋转图与识别指标 | [各轮结果](../Verification/Rounds.md) · [额外输入](../Verification/Extra.md) |
+| 9–10 | 课程与修订验收 | [逐项判定及测试方法](../Verification/Acceptance.md) · [修订规格](../Requirements/Revision-SDD.md) |
+| 11–13 | 回归、图片升级与复核 | [复测步骤](../Verification/README.md) · [应用与测试文件清单](Implementation.sha256) |
+| 14–15 | 原版操作与字段对照 | [12 组场景](../Verification/Reference.md) · [逐卡差异及截图](../Verification/Comparison/Fields.md) · [iOS 复跑](../Verification/Comparison/Replica/metrics.json) |
 
-[上轮 99 项](Tests/prev-round-99-test-names.txt) · [新增 5 项](Tests/new-5-test-names.txt) · [本轮 104 项](Tests/current-104-test-names.txt)
+## 自动化测试
 
-## OCR 数据
+[执行摘要](Tests/Execution.md)对照第六轮九份日志和[逐条通过记录](Tests/PassedCases.txt)。105 条通过记录中有一次重复执行，去重后共 104 项，0 失败、0 跳过。
 
-[标注](../../ground_truth.json) · [初交 229/240](../../Fixtures/Results/metrics.json) · [首轮复测 235/240](OCR/first-review.json) · [评分脚本](../../Scripts/evaluate.py)
+[上一轮 99 项](Tests/prev-round-99-test-names.txt)全部保留，[新增 5 项](Tests/new-5-test-names.txt)，共 [104 项](Tests/current-104-test-names.txt)。课程场景与修订规格按各自的验收条件单独判定。
 
-| 第六轮评测 | 指标 | 识别与解析 |
+## 识别指标
+
+| 结果 | 初交 | 首轮复测 | 第六轮复测 |
+| --- | ---: | ---: | ---: |
+| 端到端匹配数 | [229/240](../../Fixtures/Results/metrics.json) | [235/240](OCR/first-review.json) | [240/240](OCR/round1/metrics.json) |
+| 八字段宏平均 F1 | 96.24% | 97.81% | 100% |
+
+[30 张合成名片](../dataset_contact_sheet.png)每张核对 8 个主字段，共 219 个有值项与 21 个空值项。传真单独统计，9 个有值、21 个为空。两端的标点、空白和换行可能不同。字段匹配按[评分脚本](../../Scripts/evaluate.py)归一化后计算。
+
+| 第六轮环境 | 指标 | 识别与解析 |
 | --- | --- | --- |
-| macOS | [第 1 次](OCR/round1/metrics.json) · [第 2 次](OCR/round2/metrics.json) · [第 3 次](OCR/round3/metrics.json) | [报告](OCR/round1/AccuracyReport.md) · [OCR](OCR/round1/ocr_results.json) · [字段](OCR/round1/parser_results.json) |
-| iOS 模拟器 | [指标](OCR/ios-round1/metrics.json) | [报告](OCR/ios-round1/AccuracyReport.md) · [OCR](OCR/ios-round1/ocr_results.json) · [字段](OCR/ios-round1/parser_results.json) |
+| macOS | [第 1 次](OCR/round1/metrics.json) · [第 2 次](OCR/round2/metrics.json) · [第 3 次](OCR/round3/metrics.json) | [评测表](OCR/round1/AccuracyReport.md) · [OCR 输出](OCR/round1/ocr_results.json) · [标注原文解析](OCR/round1/parser_results.json) |
+| iOS 模拟器 | [第 1 次](OCR/ios-round1/metrics.json) | [评测表](OCR/ios-round1/AccuracyReport.md) · [OCR 输出](OCR/ios-round1/ocr_results.json) · [标注原文解析](OCR/ios-round1/parser_results.json) |
 
-同一组 30 张合成图按归一化后的八字段计分，重复运行不扩大样本数。[14 条额外输入的复现步骤](../RevisionResults/round5/README.md#单独复现-14-条额外输入)单列，[第五轮](OCR/extra-round5.json)与[第六轮](OCR/extra-round6.json)之间只有 TC01-rot270 的姓名字段变化。结果不代表任意真机图片的识别率。
+[第五轮](OCR/extra-round5.json)与[第六轮](OCR/extra-round6.json)的额外输入单列。重复运行只检验稳定性，无法据此估计真实拍摄或陌生名片的准确率。
+
+第六轮 OCR 字符相似度为 99.9794%，行召回率为 99.5833%。240/240 统计归一化后的主字段匹配，原文仍有字符、标点和行序差异。
+
+## 核对应用文件
+
+在项目根目录运行 `shasum -a 256 -c Reports/Final/Implementation.sha256`，对照原冻结记录核验应用与测试源码、工程配置、测试图片、标注、包定义和评测工具。清单逐项沿用冻结摘要，共 136 项。两份 README、忽略规则及两份更新了使用说明的辅助脚本未计入。补充工具 [extra.swift](../Verification/extra.swift) 独立存放。

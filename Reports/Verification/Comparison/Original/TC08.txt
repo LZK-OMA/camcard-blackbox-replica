@@ -1,0 +1,29 @@
+3 container 编辑名片
+5 标题 Description: 编辑名片
+11 文本 Description: AI高精度识别, 保存后提交AI高精度识别
+12 转换 Description: AI高精度识别, 保存后提交AI高精度识别, Value: 0
+13 文本 Description: 识别语言
+14 文本 Description: 英语, 简体中文, 繁体中文
+17 文本输入区 (settable) Value: 苏晚
+19 container Secondary Actions: Cancel, 删除
+20 按钮 Description: 手机, 删除
+21 文本输入区 (settable) Value: 113300001212, 删除
+23 container Secondary Actions: Cancel, 删除
+24 按钮 Description: 手机, 删除
+25 文本输入区 (settable) Value: 213800001313, 删除
+27 container Secondary Actions: Cancel, 删除
+28 按钮 Description: 工作电话, 删除
+29 文本输入区 (settable) Value: 01000001414, 删除
+31 container Secondary Actions: Cancel, 删除
+32 按钮 Description: 工作邮箱, 删除
+33 文本输入区 (settable) Value: su.wan@example.com, 删除
+35 container Secondary Actions: Cancel, 删除
+36 文本 Description: 公司, 职位, 删除
+37 文本输入区 (settable) Value: 星野文化传媒, 删除
+39 文本输入区 (settable) Value: 内容运营经理, 删除
+41 container Secondary Actions: Cancel, 删除
+42 按钮 Description: 首页, 删除
+43 文本输入区 (settable) Value: www.example.com/xingye, 删除
+45 container Secondary Actions: Cancel, 删除
+46 按钮 Description: 公司地址, 删除
+47 文本输入区 (settable) Value: 中国 北京市 朝阳区酒仙桥路 0000 号 751 园区 A 座 , 删除

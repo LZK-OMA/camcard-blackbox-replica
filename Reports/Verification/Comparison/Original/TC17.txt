@@ -1,0 +1,20 @@
+3 container 编辑名片
+5 标题 Description: 编辑名片
+11 文本 Description: AI高精度识别, 保存后提交AI高精度识别
+12 转换 Description: AI高精度识别, 保存后提交AI高精度识别, Value: 0
+13 文本 Description: 识别语言
+14 文本 Description: 英语, 简体中文, 繁体中文
+17 文本输入区 (settable) Value: 赵小满
+19 container Secondary Actions: Cancel, 删除
+20 按钮 Description: 手机, 删除
+21 文本输入区 (settable) Value: 13700003131, 删除
+23 container Secondary Actions: Cancel, 删除
+24 按钮 Description: 工作电话, 删除
+25 文本输入区 (settable) Value: 01000003232, 删除
+27 container Secondary Actions: Cancel, 删除
+28 文本 Description: 公司, 职位, 删除
+29 文本输入区 (settable) Value: 满福楼餐饮管理有限公司, 删除
+31 文本输入区 (settable) Value: 门店经理, 删除
+33 container Secondary Actions: Cancel, 删除
+34 按钮 Description: 公司地址, 删除
+35 文本输入区 (settable) Value: 中国 北京市 西城区前门大街 0000 号满福楼 2 层 , 删除

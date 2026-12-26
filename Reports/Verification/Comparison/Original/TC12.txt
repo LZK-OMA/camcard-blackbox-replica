@@ -1,0 +1,22 @@
+3 container 编辑名片
+5 标题 Description: 编辑名片
+11 文本 Description: AI高精度识别, 保存后提交AI高精度识别
+12 转换 Description: AI高精度识别, 保存后提交AI高精度识别, Value: 0
+13 文本 Description: 识别语言
+14 文本 Description: 英语, 简体中文, 繁体中文
+17 文本输入区 (settable) Value: 何一鸣
+19 container Secondary Actions: Cancel, 删除
+20 按钮 Description: 手机, 删除
+21 文本输入区 (settable) Value: 13600002525, 删除
+23 container Secondary Actions: Cancel, 删除
+24 按钮 Description: 工作邮箱, 删除
+25 文本输入区 (settable) Value: heyiming@example.com, 删除
+27 container Secondary Actions: Cancel, 删除
+28 文本 Description: 职位, 删除
+29 文本输入区 (settable) Value: 独立摄影师, 删除
+31 container Secondary Actions: Cancel, 删除
+32 按钮 Description: 首页, 删除
+33 文本输入区 (settable) Value: www.example.com/heyiming, 删除
+35 container Secondary Actions: Cancel, 删除
+36 按钮 Description: 公司地址, 删除
+37 文本输入区 (settable) Value: 中国 广州市 海珠区新港中路 0000 号 302 室 , 删除

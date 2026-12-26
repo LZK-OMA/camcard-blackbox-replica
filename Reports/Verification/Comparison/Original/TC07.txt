@@ -1,0 +1,27 @@
+3 container 编辑名片
+5 标题 Description: 编辑名片
+11 文本 Description: AI高精度识别, 保存后提交AI高精度识别
+12 转换 Description: AI高精度识别, 保存后提交AI高精度识别, Value: 0
+13 文本 Description: 识别语言
+14 文本 Description: 英语, 简体中文, 繁体中文
+17 文本输入区 (settable) Value: 明顾执
+19 container Secondary Actions: Cancel, 删除
+20 文本 Description: 公司, 部门, 职位, 删除
+21 文本输入区 (settable) Value: 事务所, 删除
+23 文本输入区 (settable) Value: U 1 京号, 删除
+25 文本输入区 (settable) Value: 师师, 删除
+27 container Secondary Actions: Cancel, 删除
+28 文本 Description: 部门, 删除
+29 文本输入区 (settable) Value: 道清业, 删除
+31 container Secondary Actions: Cancel, 删除
+32 文本 Description: 部门, 删除
+33 文本输入区 (settable) Value: A W M 8 T 9 F O g P 南, 删除
+35 container Secondary Actions: Cancel, 删除
+36 文本 Description: 部门, 删除
+37 文本输入区 (settable) Value: 00 e 市, 删除
+39 container Secondary Actions: Cancel, 删除
+40 按钮 Description: 公司地址, 删除
+41 文本输入区 (settable) Value: 3 2 2 q 鼓国 律和律 楼际 000g阳中厦 000h山 0 0 0 e 路 2 , 删除
+43 container Secondary Actions: Cancel, 删除
+44 按钮 Description: 公司地址, 删除
+45 文本输入区 (settable) Value: 5 5 5 i C , 删除

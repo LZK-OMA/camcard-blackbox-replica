@@ -1,0 +1,122 @@
+# run1/logic.log
+Test Case '-[CamCardCoreTests.BusinessCardFieldParserTests testBilingualCard_classifiesMobileOfficeAndFaxSeparately]' passed (0.006 seconds).
+Test Case '-[CamCardCoreTests.BusinessCardFieldParserTests testCompanyOnlyCard_doesNotInventPersonName]' passed (0.001 seconds).
+Test Case '-[CamCardCoreTests.BusinessCardFieldParserTests testEnglishTradeWithoutWebsite]' passed (0.002 seconds).
+Test Case '-[CamCardCoreTests.BusinessCardFieldParserTests testFax_neverLeaksIntoPhoneOrMobile]' passed (0.002 seconds).
+Test Case '-[CamCardCoreTests.BusinessCardFieldParserTests testFaxOnlyCard_hasNoMobileOrPhone]' passed (0.001 seconds).
+Test Case '-[CamCardCoreTests.BusinessCardFieldParserTests testInternationalFragmentsAndMultipleEmails]' passed (0.002 seconds).
+Test Case '-[CamCardCoreTests.BusinessCardFieldParserTests testInternationalNumbersWithMixedWidthPunctuation]' passed (0.002 seconds).
+Test Case '-[CamCardCoreTests.BusinessCardFieldParserTests testMissingEmailAndWebsite_areBothNil]' passed (0.001 seconds).
+Test Case '-[CamCardCoreTests.BusinessCardFieldParserTests testMissingWebsite_isNil_evenWhenEmailExists]' passed (0.001 seconds).
+Test Case '-[CamCardCoreTests.BusinessCardFieldParserTests testMultilineAddress_andBilingualTitle_areNormalized]' passed (0.002 seconds).
+Test Case '-[CamCardCoreTests.BusinessCardFieldParserTests testPersonNameAndCompanyName_areDisambiguated]' passed (0.002 seconds).
+Test Case '-[CamCardCoreTests.BusinessCardFieldParserTests testSeparatedCountryCodeAndReflowedLabels]' passed (0.001 seconds).
+Test Case '-[CamCardCoreTests.BusinessCardFieldParserTests testSingleLineSeparatedCard_handlesAmpersandCompanyAndNilWebsite]' passed (0.002 seconds).
+Test Case '-[CamCardCoreTests.BusinessCardFieldParserTests testSparseCard_doesNotFabricateFields]' passed (0.001 seconds).
+Test Case '-[CamCardCoreTests.BusinessCardFieldParserTests testStandaloneDomainMustAppearOutsideEmail]' passed (0.001 seconds).
+Test Case '-[CamCardCoreTests.BusinessCardFieldParserTests testUniversityCompanyAndProfessorTitle_areExtracted]' passed (0.001 seconds).
+Test Case '-[CamCardCoreTests.BusinessCardFieldParserTests testVerticalCJK_companyContainingLawyerWord_doesNotBecomeJobTitle]' passed (0.001 seconds).
+Test Case '-[CardInteractionFlowTests.CardInteractionFlowTests testA_albumImportCarriesPickerFlagAndRecoversFromStuckState]' passed (0.251 seconds).
+Test Case '-[CardInteractionFlowTests.CardInteractionFlowTests testA_floatingScanButtonSetsScannerPresentedOnMainThread]' passed (0.007 seconds).
+Test Case '-[CardInteractionFlowTests.CardInteractionFlowTests testB_cardTapRoutesSelectedCardIntoNavigationState]' passed (0.004 seconds).
+Test Case '-[CardInteractionFlowTests.CardInteractionFlowTests testC_listIsIdleAndInteractiveWhenCardsExist]' passed (0.003 seconds).
+Test Case '-[CardInteractionFlowTests.CardInteractionFlowTests testC_searchAndFilterKeepConsistentState]' passed (0.005 seconds).
+Test Case '-[CardInteractionFlowTests.ManualCardQuadTests testCornersInitializer_requiresFourPoints]' passed (0.000 seconds).
+Test Case '-[CardInteractionFlowTests.ManualCardQuadTests testDefaultQuad_isValid_andCoversImage]' passed (0.000 seconds).
+Test Case '-[CardInteractionFlowTests.ManualCardQuadTests testEdgeMovesTogetherAndRejectsInversion]' passed (0.000 seconds).
+Test Case '-[CardInteractionFlowTests.ManualCardQuadTests testInit_clampsOutOfBoundsPoints]' passed (0.000 seconds).
+Test Case '-[CardInteractionFlowTests.ManualCardQuadTests testSelfIntersectingQuad_isInvalid]' passed (0.000 seconds).
+Test Case '-[CardInteractionFlowTests.ManualCardQuadTests testSetCorner_clampsInput]' passed (0.000 seconds).
+Test Case '-[CardInteractionFlowTests.ManualCardQuadTests testTooSmallQuad_isInvalid]' passed (0.000 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests test_T04_captureImage_entersRecognitionFlow]' passed (0.027 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests test_T05_photoLibraryImage_entersRecognitionFlow]' passed (0.028 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests test_T06_boundaryDetection_success_fallback_and_manualQuad]' passed (0.358 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests test_T07_ocr_producesRawText]' passed (0.028 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests test_T08_structuredExtraction_matchesGroundTruth]' passed (0.009 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests test_T09_missingFields_areNil_notFabricated]' passed (0.005 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests test_T10_multiplePhones_areClassifiedCorrectly]' passed (0.005 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests test_T11_manualCorrection_savesEditedValues]' passed (0.108 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests test_T19_vCard_mapsAllFields]' passed (0.004 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testAlternateEmailRequiresExplicitChoiceAndProtectsManualInput]' passed (0.004 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testClearAllAndExplicitRestoreOfLatestRecognition]' passed (0.005 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testCompanyReviewNeedsAgreementAndPreservesOtherFields]' passed (0.002 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testContactBoundariesAndVCardRoundTrip]' passed (0.076 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testContactPermissionsAndBilingualExport]' passed (0.002 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testDiskReopenAfterFaxEditAndDeleteByID]' passed (0.102 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testFilteredSaveRevealsNewCardAndCancelPreservesFilters]' passed (0.137 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testFragmentWarningEvenWithHighMeanConfidence]' passed (0.003 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testInternationalOCRNumberSurvivesSaveSearchAndExport]' passed (0.064 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testLateOCRDoesNotOverwriteSecondCrop]' passed (0.004 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testOCRRankingAndEmailDisagreement]' passed (0.007 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testOCRRetryAndLocalReviewSafeguards]' passed (0.004 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testOlderRecognitionSnapshotDecodesWithoutReviewFields]' passed (0.002 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testPhotoAndSessionRejectOldCallbacksIndependently]' passed (0.002 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testRecropProtectsManualEditsAndKeepsEvidence]' passed (0.072 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testRetryOnlyCleansRegisteredUnreferencedImages]' passed (0.167 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testReviewEvidenceSurvivesManualEditsAndRescan]' passed (0.086 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testSavedOrientationUsesCurrentCropAndNeverRotatesTwice]' passed (0.178 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testSearchHighlightsUseQueryTokensAndIndividualNumbers]' passed (0.003 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testSidewaysNameDoesNotChangeHomophonesOrSurname]' passed (0.006 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testSidewaysNameRequiresTwoMatchingReadsAndFullPinyin]' passed (0.010 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testSidewaysReviewProtectsContactValuesAndRequiresEvidence]' passed (0.009 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testT20CancelledOCRCannotReplaceReselectedPhoto]' passed (0.005 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testT20ConcurrentSavesAndRepeatedEditsKeepOneRecord]' passed (0.084 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testT20EmptyOCRAllowsManualCorrectionOnlyAfterValidation]' passed (0.037 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testT20ThrownOCRRetainsPhotoForManualEntry]' passed (0.003 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testTC04VCardFileRoundTripAndCleanup]' passed (0.003 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testUKPostcodeOnlyCorrectsDigitPosition]' passed (0.003 seconds).
+Test Case '-[ReferenceSuiteHeadlessTests.ReferenceSuiteHeadlessTests testUpgradeStoreWithoutFaxOrEvidence]' passed (0.161 seconds).
+
+# run1/vision.log
+Test Case '-[ReferenceSuiteEvaluationTests.EvaluationEvidenceTests testBlankVisionProducesManualEntryWarning]' passed (0.591 seconds).
+Test Case '-[ReferenceSuiteEvaluationTests.EvaluationEvidenceTests testGenerateEvaluationResultsForAll30Cards]' passed (7.125 seconds).
+Test Case '-[ReferenceSuiteEvaluationTests.EvaluationEvidenceTests testLegacyCardImagesAreUprightWithoutRewritingFiles]' passed (3.283 seconds).
+Test Case '-[ReferenceSuiteEvaluationTests.EvaluationEvidenceTests testRotatedCardsKeepReadingOrderAndEmail]' passed (1.144 seconds).
+Test Case '-[ReferenceSuiteEvaluationTests.EvaluationEvidenceTests testSideways270FieldsAndUprightDraft]' passed (1.675 seconds).
+Test Case '-[ReferenceSuiteEvaluationTests.EvaluationEvidenceTests testSyntheticContactLines]' passed (1.085 seconds).
+Test Case '-[ReferenceSuiteEvaluationTests.EvaluationEvidenceTests testTC01RotatedNameAndOriginalEvidence]' passed (0.427 seconds).
+Test Case '-[ReferenceSuiteEvaluationTests.EvaluationEvidenceTests testVerticalFixtureProducesHorizontalCandidate]' passed (0.228 seconds).
+
+# run1/simulator.log
+Test Case '-[CamCardAppUITests.CardFlowUITests testSampleCardFlowThenListRemainsInteractive]' passed (21.913 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests test_T01_firstLaunch_showsEmptyState]' passed (4.226 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests test_T02_homeToScanner]' passed (5.616 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests test_T03_cameraUnavailable_degradedPageWithFallbacks]' passed (5.548 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests test_T04_capture_entersRecognitionFlow]' passed (7.992 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests test_T05_photoImport_opensScannerWithPickerPath]' passed (5.727 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests test_T12_save_returnsToListWithNewCard]' passed (10.646 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests test_T13_detail_showsSavedFields]' passed (19.053 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests test_T14_editName_updatesDetail]' passed (22.673 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests test_T15_search_byNameOrCompany]' passed (16.558 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests test_T16_addTag_andFilterByTag]' passed (23.944 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests test_T17_delete_removesCardFromList]' passed (19.310 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests test_T18_persistence_survivesRelaunch]' passed (17.543 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests test_T20_exceptionPaths_cancelAndValidation]' passed (17.690 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests testBottomDeleteCancelThenConfirmAndRelaunch]' passed (23.277 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests testFaxEditClearAndRelaunch]' passed (39.683 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests testPreviewReturnsToSameAppearance]' passed (19.655 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests testRecropPreservesClearedEmailAndEditedName]' passed (20.444 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests testRestoreRequiresConfirmationAndReturnsFields]' passed (18.530 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests testSaveWhileFilteringTaggedCardsRevealsUntaggedCard]' passed (11.063 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests testSimulatedCaptureFailureRetryRetakeAndConfirm]' passed (13.677 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests testSimulatedPermissionDenialOffersFallbacks]' passed (5.646 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests testSimulatedSessionResumesAfterBackground]' passed (9.297 seconds).
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests testT20RepeatedExitDiscardAndCancelDuplicate]' passed (42.322 seconds).
+
+# photos-name.log
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests testImportedSidewaysChineseNameSurvivesRelaunch]' passed (21.333 seconds).
+
+# photos-exceptions.log
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests testR9PhotoReadCancellationBackgroundAndDecodeRetry]' passed (51.158 seconds).
+
+# photos-orientation.log
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests testImported270AutomaticallyCorrectsFields]' passed (19.577 seconds).
+
+# photos-default-run1.log
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests testImportedPhotos]' passed (81.419 seconds).
+
+# photos-default-run2.log
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests testImportedPhotos]' passed (81.259 seconds).
+
+# photos-regression.log
+Test Case '-[CamCardAppUITests.ReferenceSuiteUITests testImportedRegressionPhotos]' passed (89.748 seconds).

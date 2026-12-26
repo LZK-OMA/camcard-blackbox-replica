@@ -1,0 +1,21 @@
+3 container 编辑名片
+5 标题 Description: 编辑名片
+11 文本 Description: AI高精度识别, 保存后提交AI高精度识别
+12 转换 Description: AI高精度识别, 保存后提交AI高精度识别, Value: 0
+13 文本 Description: 识别语言
+14 文本 Description: 英语, 简体中文, 繁体中文
+17 文本输入区 (settable) Value: 黎岸工作室
+19 container Secondary Actions: Cancel, 删除
+20 按钮 Description: 工作邮箱, 删除
+21 文本输入区 (settable) Value: fangli@example.com, 删除
+23 container Secondary Actions: Cancel, 删除
+24 文本 Description: 部门, 职位, 删除
+25 文本输入区 (settable) Value: Fang Li, 删除
+27 文本输入区 (settable) Value: 方黎, 删除
+29 container Secondary Actions: Cancel, 删除
+30 文本 Description: 部门, 职位, 删除
+31 文本输入区 (settable) Value: Illustrator, 删除
+33 文本输入区 (settable) Value: 独立插画师, 删除
+35 container Secondary Actions: Cancel, 删除
+36 按钮 Description: 首页, 删除
+37 文本输入区 (settable) Value: www.example.com/lian, 删除
