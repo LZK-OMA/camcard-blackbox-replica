@@ -102,8 +102,8 @@
 | [Scripts/](Scripts/) | 图片生成、[字段评分](Scripts/evaluate.py)、图表、报告转换及模拟器复测脚本，详见[脚本说明](Scripts/README.md) |
 | [Reports/](Reports/) | 初交报告、准确率报告、图表、[初始规格](Reports/spec.md)、[提示词](Reports/prompt.txt)、[修订规格](Reports/Revision-SDD.md)与[开发记录](Reports/Revision-Log.md) |
 | [Reports/RevisionResults/](Reports/RevisionResults/) | 各轮开发和独立复测记录节选 |
-| [Reports/Final/](Reports/Final/) | 期末报告、测试清单、OCR 数据与冻结校验清单。公开清单覆盖 140 个项目文件，另行更新的首页 README 未计入 |
-| [Assets/](Assets/) | [界面截图](Assets/Screenshots/)与[演示视频](Assets/Demo/AppCardFlowTest.mp4) |
+| [Reports/Final/](Reports/Final/) | 期末报告、测试清单、OCR 数据与冻结校验清单。[校验说明](Reports/Final/README.md#版本核对)区分原冻结清单与整理后的补充清单 |
+| [Assets/](Assets/) | [界面截图](Assets/Screenshots/)与[初交演示视频](Assets/Demo/AppCardFlowTest.mp4) |
 
 ## 集成说明
 
@@ -151,7 +151,7 @@
 
 第六轮在 [macOS](Reports/Final/OCR/round1/AccuracyReport.md) 上运行三次，在 [iOS 模拟器](Reports/Final/OCR/ios-round1/AccuracyReport.md) 上运行一次，四次字段分数相同。直接输入标注原文的解析测试单独计分。两端的 OCR 原文仍有标点、空白和换行等差异。
 
-重复运行不增加样本数，[14 条补充输入](Reports/Final/OCR/extra-round6.json)另列。固定集结果无法推算陌生名片或真机拍照的识别率。课程指定样本和锁定版本的原版 App 逐卡输出尚缺，完整行为等价性仍待验证。
+重复运行不增加样本数。[14 条补充输入](Reports/Final/OCR/extra-round6.json)单列，可使用 [extra.swift](Reports/RevisionResults/round5/extra.swift) 按[复现步骤](Reports/RevisionResults/round5/README.md#单独复现-14-条额外输入)单独检查。固定集结果无法推算陌生名片或真机拍照的识别率。课程指定样本和锁定版本的原版 App 逐卡输出尚缺，完整行为等价性仍待验证。
 
 ### 功能与验证范围
 

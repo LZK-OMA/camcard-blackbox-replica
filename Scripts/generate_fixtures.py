@@ -7,10 +7,8 @@ generate_fixtures.py — 根据 ground_truth.json 生成 30 张测试名片图�
   Fixtures/OCR/TC01.json ... TC30.json    OCR 夹具（text/confidence/bbox）
   Fixtures/Images/layout.json             生成参数（角度、行信息），便于复现
 
-依赖 Pillow（本机可用路径见脚本注释）。
-用法（使用带 Pillow 的 Python）：
-  /Users/admin/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/python/bin/python3 \
-      Scripts/generate_fixtures.py
+需要 Python 3 和 Pillow。仅在独立副本中重新生成样本，期末复测直接使用现有夹具。
+在项目根目录运行 python3 Scripts/generate_fixtures.py
 """
 
 from __future__ import annotations

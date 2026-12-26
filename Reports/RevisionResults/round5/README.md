@@ -2,7 +2,7 @@
 
 > 归档节选。实测结论保留当轮口径。详细日志、模拟器数据与未公开附件仅在本地保留。
 
-2026-12-22 至 23，构建 2。macOS 15.5、Xcode 16.0、两台独立的 iPhone 16 Pro 模拟器（iOS 18.0）。本记录是开发者自测，dsh 第五轮独立复测待执行。真机仍暂缓。
+2026-12-22 至 23，构建 2。macOS 15.5、Xcode 16.0、两台独立的 iPhone 16 Pro 模拟器（iOS 18.0）。本记录保留开发者自测结果。随后完成的[第五轮独立复测](../dsh-20261223-002210-q2X7e7/ReferenceTestResults.md)为 99/99。真机仍暂缓。
 
 ## 验收结果
 
@@ -36,7 +36,7 @@ macOS 标准集 与 iOS 模拟器标准集 各 240/240，含 219 个非空值与
 
 ## 复跑
 
-在项目根目录指定专用 iOS 18 模拟器的 SIMULATOR_UDID。以下 UI 命令会重置隔离测试库并添加测试照片。每组完成后先取证。完整操作顺序见 独立复测说明。
+在项目根目录指定专用 iOS 18 模拟器的 SIMULATOR_UDID。以下 UI 命令会重置隔离测试库并添加测试照片。每组完成后先取证。期末版完整操作见[模拟器验证指南](../../Mac-Verification.md)。
 
 ```bash
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
@@ -50,9 +50,13 @@ bash Scripts/run_simulator_evaluation.sh
 bash Scripts/verify_contact_permissions.sh
 ```
 
-需要单独采集 iOS 额外样本时，用以下命令生成新的 extra.json。此诊断不操作系统相册。
+### 单独复现 14 条额外输入
+
+在项目根目录运行，先设置好已启动的专用 iOS 18 模拟器的 `SIMULATOR_UDID`。[extra.swift](extra.swift) 读取 10 张回归图与 4 张侧向样本，不操作系统相册。下面的命令使用当前检出的扫描逻辑。对照冻结版时请使用[第六轮结果](../../Final/OCR/extra-round6.json)，[第五轮结果](../../Final/OCR/extra-round5.json)保留当时的姓名误读。
 
 ```bash
+export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+mkdir -p .build
 out="$(mktemp -d "$PWD/.build/extra-XXXXXX")"
 xcrun --sdk iphonesimulator swiftc -target "$(uname -m)-apple-ios17.4-simulator" \
   -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \

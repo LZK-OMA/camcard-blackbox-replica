@@ -6,12 +6,23 @@
 
 ## 版本核对
 
-从仓库根目录执行以下命令。第一份清单覆盖冻结快照的 140 个项目文件，包括源码、工程、测试、脚本、图片与标注。原清单中的第 141 项为 README.md，仓库首页已更新期末结果，单独排除。第二份清单核验初交的两份原件。
+原始快照含 141 项。公开仓库的[冻结清单](Freeze/project.sha256)保留其中 140 项的原始摘要，首页 README 随版本更新，单独排除。[补充清单](supplement.sha256)记录本次整理的三处变化及一个新增文件。
+
+| 文件 | 整理内容 |
+| --- | --- |
+| `.gitignore` | 排除复测生成的临时目录和输出文件 |
+| [脚本说明](../../Scripts/README.md) | 说明评分选项及竖排样本的验证结果 |
+| [夹具生成工具](../../Scripts/generate_fixtures.py) | 仅更新开头的使用说明，移除个人环境路径 |
+| [extra.swift](../RevisionResults/round5/extra.swift) | 补入第五轮原始诊断工具，独立于应用和标准测试 |
+
+在仓库根目录执行以下命令。第一条按文件路径优先采用补充清单，核对 137 项未变文件、3 项更新和 1 项新增。第二条核对两份初交原件。
 
 ```sh
-shasum -a 256 -c Reports/Final/Freeze/project.sha256
+awk '!seen[substr($0, 67)]++' Reports/Final/supplement.sha256 Reports/Final/Freeze/project.sha256 | shasum -a 256 -c -
 shasum -a 256 -c Reports/Final/Freeze/original.sha256
 ```
+
+如需复核公开仓库的原始版本，请在提交 `8026315` 的独立副本中运行 `shasum -a 256 -c Reports/Final/Freeze/project.sha256`。本地冻结 ZIP 自带完整的 `files.sha256`，解压后可直接运行 `shasum -a 256 -c files.sha256`。
 
 ## 六轮记录
 
@@ -35,4 +46,4 @@ shasum -a 256 -c Reports/Final/Freeze/original.sha256
 | macOS | [第 1 次](OCR/round1/metrics.json) · [第 2 次](OCR/round2/metrics.json) · [第 3 次](OCR/round3/metrics.json) | [报告](OCR/round1/AccuracyReport.md) · [OCR](OCR/round1/ocr_results.json) · [字段](OCR/round1/parser_results.json) |
 | iOS 模拟器 | [指标](OCR/ios-round1/metrics.json) | [报告](OCR/ios-round1/AccuracyReport.md) · [OCR](OCR/ios-round1/ocr_results.json) · [字段](OCR/ios-round1/parser_results.json) |
 
-同一组 30 张合成图按归一化后的八字段计分，重复运行不扩大样本数。14 条额外输入另列，[第五轮](OCR/extra-round5.json)与[第六轮](OCR/extra-round6.json)之间只有 TC01-rot270 的姓名字段变化。结果不代表任意真机图片的识别率。
+同一组 30 张合成图按归一化后的八字段计分，重复运行不扩大样本数。[14 条额外输入的复现步骤](../RevisionResults/round5/README.md#单独复现-14-条额外输入)单列，[第五轮](OCR/extra-round5.json)与[第六轮](OCR/extra-round6.json)之间只有 TC01-rot270 的姓名字段变化。结果不代表任意真机图片的识别率。

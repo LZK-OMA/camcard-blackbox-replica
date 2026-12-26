@@ -1,5 +1,9 @@
 # 1.1 模拟器验证指南
 
+[期末报告](Final/CamCard%20期末修订与回归验证报告.pdf) · [第六轮验收矩阵](RevisionResults/dsh-20261223-105229-NOlpO3/ReferenceTestResults.md) · [冻结清单与评测数据](Final/README.md)
+
+第六轮在 Xcode 16.0 和 iOS 18.0 的 iPhone 16 Pro 模拟器环境下完成，104 项自动化通过。下文的人工清单供新一轮复测使用。T03、T04 仍缺真机验证。
+
 ## 在 Mac 上开始
 
 1. 解压后进入包含 Package.swift 和 CamCardApp.xcodeproj 的项目根目录。需要完整 Xcode、macOS 14 以上、Python 3 和 iOS 17.4 以上的 iPhone 模拟器。此轮不需要 iPhone 真机。
@@ -12,7 +16,7 @@ bash Scripts/verify_mac.sh
 
 若要指定设备，先用 `xcrun simctl list devices available` 查看 UDID，再执行 `SIMULATOR_UDID="实际 UDID" bash Scripts/verify_mac.sh`。
 
-脚本分开执行 SwiftPM 逻辑测试、30 张固定图片的 macOS Vision 评测、Xcode Debug 模拟器 UI 测试。任一环节失败仍尝试其余环节，最终返回非零。成功只代表脚本内的检查通过，不能代替人工验收。评测的严格门槛只用于原文到八字段的抽取层。端到端指标、传真差异与真机限制应单独说明。
+脚本分开执行 SwiftPM 逻辑测试、30 张固定图片的 macOS Vision 评测、Xcode Debug 模拟器 UI 测试。任一环节失败仍尝试其余环节，最终返回非零。成功只代表脚本内的检查通过，不能代替人工验收。常规脚本只传入 `--strict`，仅检查原文抽取门槛。复现第六轮评分时，另执行下方同时带 `--strict` 和 `--strict-e2e` 的命令。端到端指标、传真差异与真机限制应单独说明。
 
 - 每次运行的日志和 Simulator.xcresult 保存在 Reports/RevisionResults/run-*。结果包可用 Xcode 打开。复核失败时优先看日志中首个 error 和失败用例。
 - Reports/RevisionResults/AccuracyReport.md、metrics.json、parser_results.json、ocr_results.json 是最近一次成功生成的文件。采证失败时检查时间，避免引用旧数据。原有 Fixtures/Results 不会被覆盖。
@@ -44,6 +48,8 @@ bash Scripts/run_evaluation.sh --strict --strict-e2e
 - macOS Vision 还会单独验证 `Fixtures/Regression` 下 10 张额外图片。它们不计入标准 30 张或 240 个字段。
 - 常规 UI 套件包含预览关闭后的外观、传真修改与清空后重启、拖动左上角重裁并重新识别，以及清空全部字段后取消和确认恢复。旧库测试使用构造的旧字段结构，真实 1.0 安装升级仍需单独验证。
 - [方向校正实测](RevisionResults/orientation/README.md)记录了用修改前构建保存的旧图片直接升级后的显示效果。旧记录无方向时用 testLegacyCardImagesAreUprightWithoutRewritingFiles 检查，原图与校正图分开读取，文件校验值应不变。
+
+如需核对额外 14 条输入，按[独立诊断步骤](RevisionResults/round5/README.md#单独复现-14-条额外输入)运行。此项单独计数，不加入固定集或 104 项自动化。
 
 ## 三条输入路径要分别记录
 

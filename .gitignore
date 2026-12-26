@@ -46,6 +46,15 @@ venv/
 *.orig
 *.rej
 
+# 评测脚本生成的临时结果。保留各轮归档与 Reports/Final 下的证据。
+/Reports/RevisionResults/run-*/
+/Reports/RevisionResults/ios-*/
+/Reports/RevisionResults/AccuracyReport.md
+/Reports/RevisionResults/metrics.json
+/Reports/RevisionResults/ocr_results.json
+/Reports/RevisionResults/parser_results.json
+/Reports/RevisionResults/charts/
+
 # 本地密钥/环境
 .env
 .env.*
