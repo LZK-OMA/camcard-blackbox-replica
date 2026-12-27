@@ -17,7 +17,7 @@
 | T05 | 相册导入 | 通过 | 系统选图五组通过，人工导入 28 张进入校对。 | `testImportedPhotos` |
 | T06 | 边界与裁剪 | 通过 | 30 张图检测通过，拖角重裁可完成，非法区域被拦截。 | `test_T06_boundaryDetection_success_fallback_and_manualQuad` |
 | T07 | OCR 原文 | 通过 | 可查原文与置信度，保留复读前内容，竖排按列还原。 | `test_T07_ocr_producesRawText` |
-| T08 | 字段抽取 | 通过 | 两端固定集主字段归一化后各 240/240，传真另计 30/30。 | `test_T08_structuredExtraction_matchesGroundTruth` |
+| T08 | 字段抽取 | 通过 | 复刻版在 macOS 和 iOS 模拟器上，主字段归一化后均匹配 240/240，传真均匹配 30/30。 | `test_T08_structuredExtraction_matchesGroundTruth` |
 | T09 | 缺失字段 | 通过 | 21 个应空字段全部正确，缺失网址不补写。 | `test_T09_missingFields_areNil_notFabricated` |
 | T10 | 多个电话 | 通过 | TC08 双手机分别处理，TC22 手机、办公与传真有区分。 | `test_T10_multiplePhones_areClassifiedCorrectly` |
 | T11 | 人工校正 | 通过 | 重裁后重新识别，保留手动改名和主动清空的邮箱。 | `test_T11_manualCorrection_savesEditedValues` |

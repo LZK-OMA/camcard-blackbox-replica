@@ -6,7 +6,7 @@
 | --- | --- |
 | 文档编号 | SPEC-CAMCARD-CORE-001 |
 | 版本 | v1.0.0（基线） |
-| 状态 | 待评审 → 评审通过后冻结，变更须走附录 D 变更记录 |
+| 状态 | 初交历史基线。期末验收见[验收矩阵](../Verification/Acceptance.md) |
 | 目标平台 | iOS 17.0+ / Swift 5.9 / SwiftUI |
 | 交付形态 | 单机本地 App，零网络依赖 |
 | 关联资产 | `ground_truth.json`（30 条虚拟名片基准集）、本文 §14 Reference Test Suite |

@@ -30,7 +30,7 @@
 | 端到端匹配数 | [229/240](../../Fixtures/Results/metrics.json) | [235/240](OCR/first-review.json) | [240/240](OCR/round1/metrics.json) |
 | 八字段宏平均 F1 | 96.24% | 97.81% | 100% |
 
-[30 张合成名片](../dataset_contact_sheet.png)每张核对 8 个主字段，共 219 个有值项与 21 个空值项。传真单独统计，9 个有值、21 个为空。两端的标点、空白和换行可能不同。字段匹配按[评分脚本](../../Scripts/evaluate.py)归一化后计算。
+[30 张合成名片](../dataset_contact_sheet.png)每张核对 8 个主字段，共 219 个有值项与 21 个空值项。传真单独统计，9 个有值、21 个为空。macOS 和 iOS 模拟器的识别文本在标点、空白和换行上可能不同。字段匹配按[评分脚本](../../Scripts/evaluate.py)归一化后计算。
 
 | 第六轮环境 | 指标 | 识别与解析 |
 | --- | --- | --- |
@@ -43,4 +43,6 @@
 
 ## 核对应用文件
 
-在项目根目录运行 `shasum -a 256 -c Reports/Final/Implementation.sha256`，对照原冻结记录核验应用与测试源码、工程配置、测试图片、标注、包定义和评测工具。清单逐项沿用冻结摘要，共 136 项。两份 README、忽略规则及两份更新了使用说明的辅助脚本未计入。补充工具 [extra.swift](../Verification/extra.swift) 独立存放。
+在项目根目录运行 `shasum -a 256 -c Reports/Final/Implementation.sha256`，核对提交版的 136 个文件，包括应用与测试源码、工程配置、测试图片、标注、包定义和评测工具。
+
+与 12 月 23 日冻结版相比，清单内仅 `EvaluationEvidenceTests.swift` 的两行注释有变化，测试逻辑和业务代码均未改动。清单使用提交版的文件摘要。两份 README、忽略规则、两份更新了使用说明的辅助脚本及独立的 [extra.swift](../Verification/extra.swift) 不在校验范围内。

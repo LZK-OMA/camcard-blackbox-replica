@@ -240,7 +240,7 @@ private extension ParsedCardFields {
     }
 }
 
-// dsh 的额外输入单独校验，不进入固定 30 张的分母。
+// 额外样本单独校验，不计入固定 30 张名片的统计结果。
 extension EvaluationEvidenceTests {
     private func regressionScan(_ file: String) async throws -> (OCRResult, ParsedCardFields) {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -314,7 +314,7 @@ extension EvaluationEvidenceTests {
         for id in ["TC14", "TC20", "TC04"] {
             let input: UIImage
             if id == "TC14" {
-                // 直接使用 dsh 当时保存的失败图片，防止重新编码影响复现。
+                // 直接使用复测失败时保存的图片，避免重新编码影响问题复现。
                 input = try XCTUnwrap(UIImage(contentsOfFile: root.appendingPathComponent(
                     "Fixtures/Orientation/TC14-rot270.png").path))
             } else {
