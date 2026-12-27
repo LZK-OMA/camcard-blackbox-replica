@@ -12,7 +12,9 @@
 | --- | --- | --- |
 | ![拖动名片左上角](Assets/Screenshots/Final/01-crop.webp) | ![重新识别后保留改名和清空的邮箱](Assets/Screenshots/Final/02-review.webp) | ![按第二个号码命中名片](Assets/Screenshots/Final/03-search.webp) |
 
-[查看传真、图片方向和通讯录分享等截图](Assets/Screenshots/Final/README.md) · [初交演示视频](Assets/Demo/AppCardFlowTest.mp4)
+[查看传真、图片方向和通讯录分享等截图](Assets/Screenshots/Final/README.md) · [期末演示视频（约 1 分钟）](Assets/Demo/AppCardFlowTest.mp4)
+
+视频在 iOS 18 模拟器上录制。用 [TC08](Fixtures/Images/TC08.png) 演示相册导入、识别与校对、重裁后保留手动修改、保存、用第二个手机号搜索，以及打开 vCard 分享面板。
 
 ## 运行与体验
 

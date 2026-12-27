@@ -25,7 +25,7 @@
 - **Reference Test Suite T01–T20：20 / 20 PASS，0 跳过、0 崩溃**（22 个自动化测试方法覆盖 20 个场景）。
 - **字段抽取层：30 条 × 8 字段全部精确匹配，准确率 100%，宏平均 F1 100%，空值正确率 100%**，达到 spec §4.2 全部验收门槛。
 - **端到端链路（图片 → Vision OCR → 字段）：宏平均 F1 96.2%，空值正确率 100%**；11 处字段误差全部来自 OCR 层（竖排版式 7 处、形近字替换 4 处），以标注原文为输入时，本组字段抽取无误。
-- 全量回归：**无头测试 33 / 33 PASS；UI 测试 14 / 14 PASS**；演示视频 `Assets/Demo/AppCardFlowTest.mp4`（约 40 秒）完整记录主链路。
+- 全量回归：**无头测试 33 / 33 PASS；UI 测试 14 / 14 PASS**；初交演示视频（约 40 秒）记录当时的操作流程。
 
 阅读指引：
 
@@ -179,7 +179,7 @@ Human-in-the-Loop 人工校对与确认
 | 测试 | 自动化测试 | `Source/CamCardAppUITests/`、`Source/Tests/`、`Source/Diagnostics/` | 无头 33 条 + UI 14 条 |
 | 评测 | 评测脚本与报告 | `Scripts/evaluate.py`、`Reports/AccuracyReport.md` | 字段级 P/R/F1、空值正确率、错误归因 |
 | 数据 | 30 张测试图片 | `Fixtures/Images/`、`Fixtures/OCR/` | 含竖排、噪声、旋转等版式变体 |
-| 演示 | 视频与截图 | `Assets/Demo/AppCardFlowTest.mp4`、`Assets/Screenshots/` | 主链路 40 秒录屏 + 9 张基线截图 |
+| 演示 | 视频与截图 | 初交视频（已归档）、`Assets/Screenshots/` | 主链路 40 秒录屏 + 9 张基线截图 |
 
 ### 2.3 spec 规格 → MVVM 架构映射
 
@@ -714,7 +714,7 @@ OCR lines（含 bbox/置信度）
 
 ### 9.3 演示资产
 
-- 视频：`Assets/Demo/AppCardFlowTest.mp4`（39.98 s，21 MB）— 空态 → 扫描 → 使用示例名片 → 校对 → 保存 → 列表 → 详情 → 返回 → 再次扫描。
+- 初交视频（已归档，39.98 s，21 MB）— 空态 → 扫描 → 使用示例名片 → 校对 → 保存 → 列表 → 详情 → 返回 → 再次扫描。
 - 截图：`Assets/Screenshots/` 9 张基线（见第 8 章）。
 
 ### 9.4 复现
@@ -775,7 +775,7 @@ AI 在「抽取合理答案」上表现优秀（抽取层 100%），但在「确
 | `Source/CamCardAppUITests/ReferenceSuiteUITests.swift` | 16 KB | `a03a8f0df4a6` | UI 验收测试 |
 | `Source/Tests/ReferenceSuiteHeadlessTests/ReferenceSuiteHeadlessTests.swift` | 16 KB | `7b87096508b2` | 无头验收测试 |
 | `Source/Tests/ReferenceSuiteEvaluationTests/EvaluationEvidenceTests.swift` | 8 KB | `77cb6ad7bd1d` | 30 图 OCR 采证 |
-| `Assets/Demo/AppCardFlowTest.mp4` | 21 MB | `af25a1aab111` | 主链路演示视频 |
+| 初交演示视频（已归档） | 21 MB | `af25a1aab111` | 摘要仅对应初交版本 |
 
 ### 11.2 代码资产
 
@@ -823,7 +823,7 @@ xcodebuild test -project CamCardApp.xcodeproj -scheme CamCardAppUITests \
 
 ## 12. 初交流程与证据
 
-[初交视频](../../Assets/Demo/AppCardFlowTest.mp4)记录当时的界面操作。示例名片使用预置文字，图像识别结果以[初交评测](AccuracyReport.md)为准。期末重裁、搜索与导出另见[修订截图](../../Assets/Screenshots/Final/README.md)。
+初交视频使用预置文字的示例名片，图像识别结果见[初交评测](AccuracyReport.md)。当前[期末演示视频](../../Assets/Demo/AppCardFlowTest.mp4)从系统相册导入 TC08，实际运行 Vision 识别。期末重裁、搜索与导出另见[修订截图](../../Assets/Screenshots/Final/README.md)。
 
 ---
 

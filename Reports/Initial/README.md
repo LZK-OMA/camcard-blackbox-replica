@@ -1,6 +1,6 @@
 # 初交材料与口径说明
 
-[初交报告阅读版](CamCard_Replication_Report.md) · [初交准确率报告](AccuracyReport.md) · [原始指标](../../Fixtures/Results/metrics.json) · [初交提示词](../AI-Collaboration/Prompt.txt) · [初交演示视频](../../Assets/Demo/AppCardFlowTest.mp4)
+[初交报告阅读版](CamCard_Replication_Report.md) · [初交准确率报告](AccuracyReport.md) · [原始指标](../../Fixtures/Results/metrics.json) · [初交提示词](../AI-Collaboration/Prompt.txt) · [期末演示视频（1.1）](../../Assets/Demo/AppCardFlowTest.mp4)
 
 | 时间 | 范围与判据 | 结果 |
 | --- | --- | --- |
